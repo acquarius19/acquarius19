@@ -1,0 +1,348 @@
+diff '--color=auto' -uPNr kscreen-6.8.4/CMakeLists.txt kscreen-6.8.4/CMakeLists.txt
+--- kscreen-6.8.4/CMakeLists.txt	2026-12-01 07:42:36.000000000 +0000
++++ kscreen-6.8.4/CMakeLists.txt	2026-12-25 11:28:13.552864462 +0000
+@@ -58,21 +58,30 @@
+ find_package(Plasma ${PROJECT_DEP_VERSION} REQUIRED)
+ find_package(PlasmaQuick ${PROJECT_DEP_VERSION} REQUIRED)
+ 
+-find_package(LayerShellQt)
+-set_package_properties(LayerShellQt PROPERTIES
+-    DESCRIPTION "Layer shell Qt bindings"
+-    URL "https://invent.kde.org/plasma/layer-shell-qt"
+-    PURPOSE "Required for the screen selection osd"
+-    TYPE REQUIRED
+-)
++option(WITH_WAYLAND "Build Wayland-dependent components" OFF)
+ 
+-find_package(Qt6WaylandClient COMPONENTS Private)
+-find_package(WaylandProtocols 1.41)
+-set_package_properties(WaylandProtocols PROPERTIES
+-    TYPE REQUIRED
+-    PURPOSE "Collection of Wayland protocols that add functionality not available in the Wayland core protocol"
+-    URL "https://gitlab.freedesktop.org/wayland/wayland-protocols/"
+-)
++if(WITH_WAYLAND)
++    find_package(LayerShellQt)
++    set_package_properties(LayerShellQt PROPERTIES
++        DESCRIPTION "Layer shell Qt bindings"
++        URL "https://invent.kde.org/plasma/layer-shell-qt"
++        PURPOSE "Required for the screen selection osd"
++        TYPE REQUIRED
++    )
++
++    find_package(Qt6WaylandClient COMPONENTS Private)
++    find_package(WaylandProtocols 1.41)
++    set_package_properties(WaylandProtocols PROPERTIES
++        TYPE REQUIRED
++        PURPOSE "Collection of Wayland protocols that add functionality not available in the Wayland core protocol"
++        URL "https://gitlab.freedesktop.org/wayland/wayland-protocols/"
++    )
++    add_compile_definitions(KSCREEN_WITH_WAYLAND=1)
++else()
++    set(LayerShellQt_FOUND FALSE)
++    set(Qt6WaylandClient_FOUND FALSE)
++    set(WaylandProtocols_FOUND FALSE)
++endif()
+ 
+ ecm_find_qmlmodule(org.kde.kitemmodels REQUIRED)
+ ecm_find_qmlmodule(org.kde.plasma.plasma5support REQUIRED)
+@@ -87,7 +96,9 @@
+ add_subdirectory(plasmoid)
+ add_subdirectory(tests)
+ add_subdirectory(console)
+-add_subdirectory(hdrcalibrator)
++if(WITH_WAYLAND)
++    add_subdirectory(hdrcalibrator)
++endif()
+ add_subdirectory(kscreenctl)
+ 
+ # add clang-format target for all our real source files
+diff '--color=auto' -uPNr kscreen-6.8.4/CMakeLists.txt.orig kscreen-6.8.4/CMakeLists.txt.orig
+--- kscreen-6.8.4/CMakeLists.txt.orig	1970-01-01 00:00:00.000000000 +0000
++++ kscreen-6.8.4/CMakeLists.txt.orig	2026-12-01 07:42:36.000000000 +0000
+@@ -0,0 +1,102 @@
++cmake_minimum_required(VERSION 3.16)
++
++project(KScreen)
++set(PROJECT_VERSION "6.8.4")
++set(KSCREEN_VERSION ${PROJECT_VERSION})
++
++add_definitions("-DKSCREEN_VERSION=\"${KSCREEN_VERSION}\"")
++
++set(PROJECT_DEP_VERSION "6.8.0")
++set(QT_MIN_VERSION "6.11.0")
++set(KF6_MIN_VERSION "6.30.0")
++set(KDE_COMPILERSETTINGS_LEVEL "5.82")
++
++set(CMAKE_CXX_STANDARD 23)
++set(CMAKE_CXX_STANDARD_REQUIRED ON)
++
++find_package(ECM ${KF6_MIN_VERSION} REQUIRED NO_MODULE)
++set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
++
++include(KDEInstallDirs)
++include(KDECMakeSettings)
++include(KDECompilerSettings NO_POLICY_SCOPE)
++include(ECMConfiguredInstall)
++include(ECMGenerateDBusServiceFile)
++include(ECMInstallIcons)
++include(ECMMarkAsTest)
++include(ECMQtDeclareLoggingCategory)
++include(FeatureSummary)
++include(KDEClangFormat)
++include(KDEGitCommitHooks)
++include(ECMDeprecationSettings)
++include(ECMQmlModule)
++include(ECMFindQmlModule)
++include(ECMAddTests)
++
++include_directories("${CMAKE_CURRENT_BINARY_DIR}")
++
++find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Gui Test QuickControls2)
++find_package(Qt6GuiPrivate ${QT_MIN_VERSION} REQUIRED NO_MODULE)
++
++find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
++    Config
++    DBusAddons
++    I18n
++    KCMUtils
++    Svg
++    XmlGui
++    Crash
++)
++find_package(KF6ImageFormats ${KF6_MIN_VERSION} CONFIG)
++set_package_properties(KF6ImageFormats PROPERTIES
++    DESCRIPTION "Provides support for more image formats in Qt"
++    PURPOSE "Required to load the HDR test image"
++    TYPE RUNTIME
++)
++
++find_package(KF6Screen ${PROJECT_DEP_VERSION} REQUIRED)
++find_package(Plasma ${PROJECT_DEP_VERSION} REQUIRED)
++find_package(PlasmaQuick ${PROJECT_DEP_VERSION} REQUIRED)
++
++find_package(LayerShellQt)
++set_package_properties(LayerShellQt PROPERTIES
++    DESCRIPTION "Layer shell Qt bindings"
++    URL "https://invent.kde.org/plasma/layer-shell-qt"
++    PURPOSE "Required for the screen selection osd"
++    TYPE REQUIRED
++)
++
++find_package(Qt6WaylandClient COMPONENTS Private)
++find_package(WaylandProtocols 1.41)
++set_package_properties(WaylandProtocols PROPERTIES
++    TYPE REQUIRED
++    PURPOSE "Collection of Wayland protocols that add functionality not available in the Wayland core protocol"
++    URL "https://gitlab.freedesktop.org/wayland/wayland-protocols/"
++)
++
++ecm_find_qmlmodule(org.kde.kitemmodels REQUIRED)
++ecm_find_qmlmodule(org.kde.plasma.plasma5support REQUIRED)
++
++ecm_set_disabled_deprecation_versions(QT 6.8.0
++    KF 6.12.0
++)
++
++add_subdirectory(common)
++add_subdirectory(kcm)
++add_subdirectory(osd)
++add_subdirectory(plasmoid)
++add_subdirectory(tests)
++add_subdirectory(console)
++add_subdirectory(hdrcalibrator)
++add_subdirectory(kscreenctl)
++
++# add clang-format target for all our real source files
++file(GLOB_RECURSE ALL_CLANG_FORMAT_SOURCE_FILES *.cpp *.h)
++kde_clang_format(${ALL_CLANG_FORMAT_SOURCE_FILES})
++kde_configure_git_pre_commit_hook(CHECKS CLANG_FORMAT)
++
++ecm_qt_install_logging_categories(EXPORT KSCREEN FILE kscreen.categories DESTINATION ${KDE_INSTALL_LOGGINGCATEGORIESDIR})
++
++ki18n_install(po)
++
++feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)
+diff '--color=auto' -uPNr kscreen-6.8.4/osd/CMakeLists.txt kscreen-6.8.4/osd/CMakeLists.txt
+--- kscreen-6.8.4/osd/CMakeLists.txt	2026-12-01 07:42:36.000000000 +0000
++++ kscreen-6.8.4/osd/CMakeLists.txt	2026-12-25 11:21:59.592878638 +0000
+@@ -13,7 +13,7 @@
+     KF6::WindowSystem
+     KF6::Screen
+     Plasma::Plasma
+-    LayerShellQt::Interface
++    $<$<BOOL:${WITH_WAYLAND}>:LayerShellQt::Interface>
+ )
+ 
+ install(TARGETS kscreen_osd_service DESTINATION ${KDE_INSTALL_LIBEXECDIR})
+diff '--color=auto' -uPNr kscreen-6.8.4/osd/CMakeLists.txt.orig kscreen-6.8.4/osd/CMakeLists.txt.orig
+--- kscreen-6.8.4/osd/CMakeLists.txt.orig	1970-01-01 00:00:00.000000000 +0000
++++ kscreen-6.8.4/osd/CMakeLists.txt.orig	2026-12-01 07:42:36.000000000 +0000
+@@ -0,0 +1,32 @@
++add_executable(kscreen_osd_service main.cpp osdmanager.cpp osd.cpp osd.h)
++
++ecm_add_qml_module(kscreen_osd_service URI "org.kde.kscreen.osd" QML_FILES qml/OsdSelector.qml)
++
++qt_add_dbus_adaptor(DBUS_SRC org.kde.kscreen.osdService.xml osdmanager.h KScreen::OsdManager)
++target_sources(kscreen_osd_service PRIVATE ${DBUS_SRC})
++
++target_link_libraries(kscreen_osd_service PRIVATE
++    kscreen_common
++    Qt::DBus
++    Qt::Quick
++    KF6::I18n
++    KF6::WindowSystem
++    KF6::Screen
++    Plasma::Plasma
++    LayerShellQt::Interface
++)
++
++install(TARGETS kscreen_osd_service DESTINATION ${KDE_INSTALL_LIBEXECDIR})
++
++ecm_generate_dbus_service_file(
++    NAME org.kde.kscreen.osdService
++    EXECUTABLE ${KDE_INSTALL_FULL_LIBEXECDIR}/kscreen_osd_service
++    DESTINATION ${KDE_INSTALL_DBUSSERVICEDIR}
++    SYSTEMD_SERVICE plasma-kscreen-osd.service
++)
++
++ecm_install_configured_files(INPUT plasma-kscreen-osd.service @ONLY
++    DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR}
++)
++
++install(PROGRAMS org.kde.kscreen.desktop DESTINATION ${KDE_INSTALL_DATADIR}/kglobalaccel)
+diff '--color=auto' -uPNr kscreen-6.8.4/osd/osd.cpp kscreen-6.8.4/osd/osd.cpp
+--- kscreen-6.8.4/osd/osd.cpp	2026-12-01 07:42:36.000000000 +0000
++++ kscreen-6.8.4/osd/osd.cpp	2026-12-25 11:31:24.719523877 +0000
+@@ -9,7 +9,9 @@
+ 
+ #include <KScreen/Mode>
+ 
++#ifdef KSCREEN_WITH_WAYLAND
+ #include <LayerShellQt/Window>
++#endif
+ 
+ #include <KWindowSystem>
+ 
+@@ -66,11 +68,14 @@
+         QMetaObject::invokeMethod(m_osdActionSelector->rootObject(), "moveRight");
+     }
+ 
+-    auto layerWindow = LayerShellQt::Window::get(m_osdActionSelector.get());
+-    layerWindow->setScope(QStringLiteral("on-screen-display"));
+-    layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
+-    layerWindow->setAnchors({});
+-    layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
++#ifdef KSCREEN_WITH_WAYLAND
++    if (auto layerWindow = LayerShellQt::Window::get(m_osdActionSelector.get())) {
++        layerWindow->setScope(QStringLiteral("on-screen-display"));
++        layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
++        layerWindow->setAnchors({});
++        layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
++    }
++#endif
+     m_osdActionSelector->setScreen(screen);
+     m_osdActionSelector->setVisible(true);
+ }
+diff '--color=auto' -uPNr kscreen-6.8.4/osd/osd.cpp.orig kscreen-6.8.4/osd/osd.cpp.orig
+--- kscreen-6.8.4/osd/osd.cpp.orig	1970-01-01 00:00:00.000000000 +0000
++++ kscreen-6.8.4/osd/osd.cpp.orig	2026-12-01 07:42:36.000000000 +0000
+@@ -0,0 +1,98 @@
++/*
++    SPDX-FileCopyrightText: 2014 Martin Klapetek <mklapetek@kde.org>
++    SPDX-FileCopyrightText: 2016 Sebastian Kügler <sebas@kde.org>
++
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++
++#include "osd.h"
++
++#include <KScreen/Mode>
++
++#include <LayerShellQt/Window>
++
++#include <KWindowSystem>
++
++#include <Plasma/Plasma>
++
++#include <QCursor>
++#include <QGuiApplication>
++#include <QQuickItem>
++#include <QQuickView>
++#include <QScreen>
++#include <QStandardPaths>
++#include <QTimer>
++
++using namespace KScreen;
++
++Osd::Osd(const KScreen::OutputPtr &output, QObject *parent)
++    : QObject(parent)
++    , m_output(output)
++{
++    connect(output.data(), &KScreen::Output::isConnectedChanged, this, &Osd::onOutputAvailabilityChanged);
++    connect(output.data(), &KScreen::Output::isEnabledChanged, this, &Osd::onOutputAvailabilityChanged);
++    Plasma::setupPlasmaStyle(&m_engine);
++}
++
++Osd::~Osd()
++{
++}
++
++void Osd::showActionSelector()
++{
++    if (!m_osdActionSelector) {
++        m_osdActionSelector = std::make_unique<QQuickView>(&m_engine, nullptr);
++        m_osdActionSelector->setInitialProperties({{QLatin1String("actions"), QVariant::fromValue(OsdAction::availableActions())}});
++        m_osdActionSelector->loadFromModule("org.kde.kscreen.osd", "OsdSelector");
++        m_osdActionSelector->setColor(Qt::transparent);
++        m_osdActionSelector->setFlag(Qt::FramelessWindowHint);
++
++        if (m_osdActionSelector->status() != QQuickView::Ready) {
++            qWarning() << "Failed to load OSD QML file";
++            m_osdActionSelector.reset();
++            return;
++        }
++
++        auto rootObject = m_osdActionSelector->rootObject();
++        connect(rootObject, SIGNAL(clicked(int)), this, SLOT(onOsdActionSelected(int)));
++    }
++
++    auto screen = qGuiApp->screenAt(m_output->pos());
++    if (!screen) {
++        screen = qGuiApp->primaryScreen();
++    }
++
++    if (m_osdActionSelector->isVisible()) {
++        QMetaObject::invokeMethod(m_osdActionSelector->rootObject(), "moveRight");
++    }
++
++    auto layerWindow = LayerShellQt::Window::get(m_osdActionSelector.get());
++    layerWindow->setScope(QStringLiteral("on-screen-display"));
++    layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
++    layerWindow->setAnchors({});
++    layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
++    m_osdActionSelector->setScreen(screen);
++    m_osdActionSelector->setVisible(true);
++}
++
++void Osd::onOsdActionSelected(int action)
++{
++    Q_EMIT osdActionSelected(static_cast<OsdAction::Action>(action));
++    hideOsd();
++}
++
++void Osd::onOutputAvailabilityChanged()
++{
++    if (!m_output || !m_output->isConnected() || !m_output->isEnabled() || !m_output->currentMode()) {
++        hideOsd();
++    }
++}
++
++void Osd::hideOsd()
++{
++    if (m_osdActionSelector) {
++        m_osdActionSelector->setVisible(false);
++    }
++}
++
++#include "moc_osd.cpp"

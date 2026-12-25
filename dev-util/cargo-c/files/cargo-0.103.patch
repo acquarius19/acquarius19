@@ -1,0 +1,41 @@
+diff '--color=auto' -uPNr cargo-c-0.10.28/Cargo.toml cargo-c-0.10.28.new/Cargo.toml
+--- cargo-c-0.10.28/Cargo.toml	2026-11-24 09:56:51.000000000 +0000
++++ cargo-c-0.10.28/Cargo.toml	2026-12-22 13:59:02.389568276 +0000
+@@ -1,6 +1,6 @@
+ [package]
+ name = "cargo-c"
+-version = "0.10.28+cargo-0.101.0"
++version = "0.10.28+cargo-0.103.0"
+ authors = ["Luca Barbato <lu_zero@gentoo.org>"]
+ description = "Helper program to build and install c-like libraries"
+ license = "MIT"
+@@ -27,12 +27,14 @@
+ name = "cargo-ctest"
+ path = "src/bin/ctest.rs"
+ 
++
++
+ [dependencies]
+-cargo = "0.101.0"
++cargo = "0.103.0"
+ cargo-util = "0.2"
+ semver = "1.0.3"
+ log = "0.4"
+-clap = { version = "4.5.18", features = ["color", "derive", "cargo", "string", "wrap_help"] }
++clap = { version = "4.6.10", features = ["color", "derive", "cargo", "string", "wrap_help"] }
+ regex = "1.5.6"
+ cbindgen = { version="0.29.0", default-features=false }
+ toml = "1.1"
+@@ -48,6 +50,12 @@
+ clap_complete = "4.5.65"
+ camino = "1.2.2"
+ 
++[patch.crates-io]
++cargo = { path = "../cargo_home/gentoo/cargo-0.103.0/" }
++git2 = { path = "../cargo_home/gentoo/git2-rs/" }
++git2-curl = { path = "../cargo_home/gentoo/git2-rs/git2-curl/" }
++libgit2-sys = { path = "../cargo_home/gentoo/git2-rs/libgit2-sys/" }
++
+ [features]
+ default = []
+ vendored-openssl = ["cargo/vendored-openssl"]

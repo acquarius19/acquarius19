@@ -1,0 +1,75 @@
+diff '--color=auto' -uPNr krunner-6.33.0/CMakeLists.txt krunner-6.33.0/CMakeLists.txt
+--- krunner-6.33.0/CMakeLists.txt	2026-12-04 12:57:39.000000000 +0000
++++ krunner-6.33.0/CMakeLists.txt	2026-12-23 21:08:32.212200683 +0000
+@@ -7,6 +7,8 @@
+ set(KF_DEP_VERSION "6.33.0") # handled by release scripts
+ project(KRunner VERSION ${KF_VERSION})
+ 
++option(KRUNNER_ENABLE_WAYLAND "Enable Wayland/KWaylandExtras integration" OFF)
++
+ # ECM setup
+ include(FeatureSummary)
+ find_package(ECM 6.33.0  NO_MODULE)
+diff '--color=auto' -uPNr krunner-6.33.0/src/CMakeLists.txt krunner-6.33.0/src/CMakeLists.txt
+--- krunner-6.33.0/src/CMakeLists.txt	2026-12-04 12:57:39.000000000 +0000
++++ krunner-6.33.0/src/CMakeLists.txt	2026-12-25 10:36:41.919648344 +0000
+@@ -1,9 +1,14 @@
+ # SPDX-FileCopyrightText: KDE Contributors
+ # SPDX-License-Identifier: BSD-2-Clause
+ 
++
+ add_library(KF6Runner SHARED)
+ add_library(KF6::Runner ALIAS KF6Runner)
+ 
++target_compile_definitions(KF6Runner PRIVATE
++    KRUNNER_ENABLE_WAYLAND=$<BOOL:${KRUNNER_ENABLE_WAYLAND}>
++)
++
+ qt_extract_metatypes(KF6Runner OUTPUT_FILES METATYPES_FILE)
+ 
+ # see https://qt-project.atlassian.net/browse/QTBUG-123052
+@@ -11,6 +16,12 @@
+ get_filename_component(METATYPES_FILE_NAME ${METATYPES_FILE} NAME)
+ target_sources(KF6Runner INTERFACE $<INSTALL_INTERFACE:${KDE_INSTALL_QTMETATYPESDIR}/${METATYPES_FILE_NAME}>)
+ 
++if(KRUNNER_ENABLE_WAYLAND)
++    target_compile_definitions(KF6Runner PRIVATE KRUNNER_ENABLE_WAYLAND=1)
++else()
++    target_compile_definitions(KF6Runner PRIVATE KRUNNER_ENABLE_WAYLAND=0)
++endif()
++
+ set_target_properties(KF6Runner PROPERTIES
+     VERSION     ${KRUNNER_VERSION}
+     SOVERSION   ${KRUNNER_SOVERSION}
+diff '--color=auto' -uPNr krunner-6.33.0/src/dbusrunner.cpp krunner-6.33.0/src/dbusrunner.cpp
+--- krunner-6.33.0/src/dbusrunner.cpp	2026-12-04 12:57:39.000000000 +0000
++++ krunner-6.33.0/src/dbusrunner.cpp	2026-12-25 10:36:41.919648344 +0000
+@@ -17,7 +17,10 @@
+ #include <QIcon>
+ #include <set>
+ 
++#if KRUNNER_ENABLE_WAYLAND
+ #include <KWaylandExtras>
++#endif
++
+ #include <KWindowSystem>
+ 
+ #include "dbusutils_p.h"
+@@ -309,6 +312,7 @@
+         }
+     };
+ 
++#if KRUNNER_ENABLE_WAYLAND
+     if (KWindowSystem::isPlatformWayland() && qGuiApp->focusWindow()) {
+         m_waitingForXdgActivationToken = true;
+         auto tokenFuture = KWaylandExtras::xdgActivationToken(qGuiApp->focusWindow(), {});
+@@ -322,6 +326,9 @@
+             run();
+         });
+     } else {
++#else
++    {
++#endif
+         run();
+     }
+ }

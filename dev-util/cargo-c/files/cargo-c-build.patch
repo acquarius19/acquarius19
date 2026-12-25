@@ -1,0 +1,44 @@
+--- cargo-c-0.10.28/src/build.rs	2026-12-22 14:25:55.119508411 +0000
++++ cargo-c-0.10.28/src/build.rs	2026-12-22 15:35:51.582685967 +0000
+@@ -113,7 +113,7 @@
+     library_types: LibraryTypes,
+     capi_config: &CApiConfig,
+ ) -> anyhow::Result<()> {
+-    use cargo::compiler::CrateType;
++    use cargo_util_schemas::core::CrateType;
+ 
+     let manifest = pkg.manifest_mut();
+     let targets = manifest.targets_mut();
+@@ -924,9 +924,10 @@
+         _mode: CompileMode,
+         on_stdout_line: &mut dyn FnMut(&str) -> CargoResult<()>,
+         on_stderr_line: &mut dyn FnMut(&str) -> CargoResult<()>,
+-    ) -> CargoResult<()> {
++        capture_rusage: bool,
++    ) -> (cargo_util::ExecStats, CargoResult<()>) {
+         self.ran.store(true, Ordering::Relaxed);
+-        cmd.exec_with_streaming(
++        let (stats, res) = cmd.exec_with_streaming(
+             on_stdout_line,
+             &mut |s| {
+                 #[derive(serde::Deserialize, Debug)]
+@@ -954,15 +955,15 @@
+                 }
+             },
+             false,
+-        )
+-        .map(drop)
++            capture_rusage,
++        );
++        (stats, res.map(|_| ()))
+     }
+ }
+-
+ use cargo::compiler::{unit_graph, CompileMode, UnitInterner};
+ use cargo::ops::create_bcx;
+ // `bcx.extra_compiler_args` is an FxHashMap, not a std HashMap.
+-use cargo::util::data_structures::HashMap as CargoHashMap;
++use rustc_hash::FxHashMap as CargoHashMap;
+ 
+ fn set_deps_args(
+     dep: &UnitDep,

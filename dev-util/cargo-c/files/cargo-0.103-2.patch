@@ -1,0 +1,35 @@
+--- cargo-c-0.10.28/Cargo.toml	2026-12-22 16:08:50.084140346 +0000
++++ cargo-c-0.10.28/Cargo.toml	2026-12-22 16:11:54.369272347 +0000
+@@ -31,7 +31,7 @@
+ 
+ [dependencies]
+ cargo = "0.103.0"
+-cargo-util = "0.2"
++cargo-util = "0.4.0"
+ semver = "1.0.3"
+ log = "0.4"
+ clap = { version = "4.6.10", features = ["color", "derive", "cargo", "string", "wrap_help"] }
+@@ -49,12 +49,23 @@
+ cargo-platform = "0.3.1"
+ clap_complete = "4.5.65"
+ camino = "1.2.2"
++cargo-util-schemas = "0.18.0"
++rustc-hash = "2.1.5"
++
+ 
+ [patch.crates-io]
+ cargo = { path = "../cargo_home/gentoo/cargo-0.103.0/" }
+ git2 = { path = "../cargo_home/gentoo/git2-rs/" }
+ git2-curl = { path = "../cargo_home/gentoo/git2-rs/git2-curl/" }
+ libgit2-sys = { path = "../cargo_home/gentoo/git2-rs/libgit2-sys/" }
++cargo-util = { path = "../cargo_home/gentoo/cargo-0.103.0/crates/cargo-util" }
++cargo-util-schemas = { path = "../cargo_home/gentoo/cargo-0.103.0/crates/cargo-util-schemas" }
++cargo-platform = { path = "../cargo_home/gentoo/cargo-0.103.0/crates/cargo-platform" }
++
++
++
++
++
+ 
+ [features]
+ default = []

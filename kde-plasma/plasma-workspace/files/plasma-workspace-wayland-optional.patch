@@ -1,0 +1,2992 @@
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/CMakeLists.txt plasma-workspace-6.8.4/CMakeLists.txt
+--- plasma-workspace-6.8.4/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/CMakeLists.txt	2026-12-25 14:27:42.009122852 +0000
+@@ -13,6 +13,7 @@
+ option(WITH_X11_SESSION "Build and install X11 session (deprecated)" ON)
+ option(INSTALL_SDDM_WAYLAND_SESSION OFF)
+ option(WITH_X11 "Build with X11 support. Building without is experimental" ON)
++option(WITH_WAYLAND "Build with Wayland support" ON)
+ 
+ set(CMAKE_CXX_STANDARD 23)
+ set(CMAKE_CXX_STANDARD_REQUIRED ON)
+@@ -63,7 +64,9 @@
+                     ShaderTools Sql Svg Widgets)
+ 
+ find_package(Qt6GuiPrivate ${REQUIRED_QT_VERSION} REQUIRED NO_MODULE)
+-find_package(Qt6WaylandClientPrivate ${REQUIRED_QT_VERSION} REQUIRED NO_MODULE)
++if(WITH_WAYLAND)
++    find_package(Qt6WaylandClientPrivate ${REQUIRED_QT_VERSION} REQUIRED NO_MODULE)
++endif()
+ 
+ find_package(QCoro6 REQUIRED COMPONENTS Core)
+ find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
+@@ -74,7 +77,9 @@
+                     OPTIONAL_COMPONENTS DocTools)
+ find_package(Plasma ${PROJECT_DEP_VERSION} REQUIRED)
+ find_package(PlasmaQuick ${PROJECT_DEP_VERSION} REQUIRED)
+-find_package(KWayland ${PROJECT_DEP_VERSION} REQUIRED)
++if(WITH_WAYLAND)
++    find_package(KWayland ${PROJECT_DEP_VERSION} REQUIRED)
++endif()
+ find_package(PlasmaActivities ${PROJECT_DEP_VERSION} REQUIRED)
+ find_package(PlasmaActivitiesStats ${PROJECT_DEP_VERSION} REQUIRED)
+ find_package(KSysGuard ${PROJECT_DEP_VERSION} CONFIG)
+@@ -83,12 +88,18 @@
+     TYPE REQUIRED
+ )
+ find_package(KF6Screen ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
+-find_package(LayerShellQt ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
++if(WITH_WAYLAND)
++if(WITH_WAYLAND)
++    find_package(LayerShellQt ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
++endif()
++endif()
+ 
+ if (BUILD_TESTING)
+     include(ECMAddTests)
+     find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS Test QuickTest)
+-    find_package(Qt6 REQUIRED CONFIG COMPONENTS WaylandCompositor)
++    if(WITH_WAYLAND)
++        find_package(Qt6 REQUIRED CONFIG COMPONENTS WaylandCompositor)
++    endif()
+ endif()
+ 
+ find_package(KF6Kirigami ${KF6_MIN_VERSION} CONFIG)
+@@ -130,7 +141,9 @@
+    TYPE REQUIRED)
+ pkg_check_modules(DBus dbus-1 REQUIRED IMPORTED_TARGET)
+ 
+-find_package(KWinDBusInterface CONFIG REQUIRED)
++if(WITH_WAYLAND)
++    find_package(KWinDBusInterface CONFIG REQUIRED)
++endif()
+ find_package(ScreenSaverDBusInterface CONFIG REQUIRED)
+ 
+ # Used in kcm_autostart
+@@ -211,9 +224,11 @@
+     endif()
+ endif()
+ 
+-find_package(Qt6WaylandClient COMPONENTS Private)
+-find_package(PlasmaWaylandProtocols 1.23.0 REQUIRED)
+-find_package(Wayland REQUIRED COMPONENTS Client Server) # Server is used in autotests
++if(WITH_WAYLAND)
++    find_package(Qt6WaylandClient COMPONENTS Private)
++    find_package(PlasmaWaylandProtocols 1.23.0 REQUIRED)
++    find_package(Wayland REQUIRED COMPONENTS Client Server) # Server is used in autotests
++endif()
+ 
+ if(FONTCONFIG_FOUND)
+   # kfontinst
+@@ -359,7 +374,9 @@
+ 
+ find_package(KNightTime ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
+ 
+-find_package(Union ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
++if(WITH_WAYLAND)
++    find_package(Union ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
++endif()
+ 
+ # Clipboard applet
+ ecm_find_qmlmodule(org.kde.prison 1.0)
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/CMakeLists.txt.orig plasma-workspace-6.8.4/CMakeLists.txt.orig
+--- plasma-workspace-6.8.4/CMakeLists.txt.orig	1970-01-01 00:00:00.000000000 +0000
++++ plasma-workspace-6.8.4/CMakeLists.txt.orig	2026-12-01 07:45:46.000000000 +0000
+@@ -0,0 +1,488 @@
++cmake_minimum_required(VERSION 3.16)
++
++project(plasma-workspace)
++set(PROJECT_VERSION "6.8.4")
++string(REPLACE "." ";" VERSION_LIST ${PROJECT_VERSION})
++list(GET VERSION_LIST 0 PROJECT_VERSION_MAJOR)
++list(GET VERSION_LIST 1 PROJECT_VERSION_MINOR)
++list(GET VERSION_LIST 2 PROJECT_VERSION_PATCH)
++
++set(PROJECT_DEP_VERSION "6.8.0")
++set(QT_MIN_VERSION "6.11.0")
++set(KF6_MIN_VERSION "6.30.0")
++option(WITH_X11_SESSION "Build and install X11 session (deprecated)" ON)
++option(INSTALL_SDDM_WAYLAND_SESSION OFF)
++option(WITH_X11 "Build with X11 support. Building without is experimental" ON)
++
++set(CMAKE_CXX_STANDARD 23)
++set(CMAKE_CXX_STANDARD_REQUIRED ON)
++
++find_package(ECM ${KF6_MIN_VERSION} REQUIRED NO_MODULE)
++set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH} ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
++
++include(KDEInstallDirs)
++include(KDECMakeSettings)
++include(KDECompilerSettings NO_POLICY_SCOPE)
++include(ECMMarkNonGuiExecutable)
++include(CMakePackageConfigHelpers)
++include(CMakeDependentOption)
++include(WriteBasicConfigVersionFile)
++include(CheckIncludeFiles)
++include(FeatureSummary)
++include(ECMOptionalAddSubdirectory)
++include(ECMQtDeclareLoggingCategory)
++include(ECMQueryQt)
++include(ECMInstallIcons)
++include(KDEClangFormat)
++include(KDEGitCommitHooks)
++include(ECMConfiguredInstall)
++include(ECMGenerateDBusServiceFile)
++include(ECMFindQmlModule)
++include(ECMGenerateExportHeader)
++include(ECMDeprecationSettings)
++include(ECMQmlModule)
++
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(Flatpak IMPORTED_TARGET flatpak>=0.11.8)
++pkg_check_modules(PipeWire QUIET IMPORTED_TARGET libpipewire-0.3)
++add_feature_info(PipeWire PipeWire_FOUND "Required for camera indicator applet and Wayland screencasting testing")
++set(BUILD_CAMERAINDICATOR_DEFAULT OFF)
++if(PipeWire_FOUND)
++    set(BUILD_CAMERAINDICATOR_DEFAULT ON)
++endif()
++option(BUILD_CAMERAINDICATOR "Build the camera indicator Plasma applet" ${BUILD_CAMERAINDICATOR_DEFAULT})
++
++find_package(AccountsService "23.11.69")
++set_package_properties(AccountsService PROPERTIES
++    URL https://www.freedesktop.org/wiki/Software/AccountsService/
++    TYPE RUNTIME
++)
++
++find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS
++                    Concurrent DBus Location Network Positioning Quick QuickWidgets
++                    ShaderTools Sql Svg Widgets)
++
++find_package(Qt6GuiPrivate ${REQUIRED_QT_VERSION} REQUIRED NO_MODULE)
++find_package(Qt6WaylandClientPrivate ${REQUIRED_QT_VERSION} REQUIRED NO_MODULE)
++
++find_package(QCoro6 REQUIRED COMPONENTS Core)
++find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
++                    Archive Auth CoreAddons Crash DBusAddons Declarative GlobalAccel GuiAddons
++                    Holidays I18n IconThemes IdleTime ItemModels KCMUtils KDED KIO NewStuff
++                    Notifications Package Parts Prison Runner StatusNotifierItem
++                    Svg TextEditor TextWidgets Wallet ColorScheme
++                    OPTIONAL_COMPONENTS DocTools)
++find_package(Plasma ${PROJECT_DEP_VERSION} REQUIRED)
++find_package(PlasmaQuick ${PROJECT_DEP_VERSION} REQUIRED)
++find_package(KWayland ${PROJECT_DEP_VERSION} REQUIRED)
++find_package(PlasmaActivities ${PROJECT_DEP_VERSION} REQUIRED)
++find_package(PlasmaActivitiesStats ${PROJECT_DEP_VERSION} REQUIRED)
++find_package(KSysGuard ${PROJECT_DEP_VERSION} CONFIG)
++set_package_properties(KSysGuard PROPERTIES
++    DESCRIPTION "Components to monitor the system"
++    TYPE REQUIRED
++)
++find_package(KF6Screen ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
++find_package(LayerShellQt ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
++
++if (BUILD_TESTING)
++    include(ECMAddTests)
++    find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS Test QuickTest)
++    find_package(Qt6 REQUIRED CONFIG COMPONENTS WaylandCompositor)
++endif()
++
++find_package(KF6Kirigami ${KF6_MIN_VERSION} CONFIG)
++set_package_properties(KF6Kirigami PROPERTIES
++    DESCRIPTION "A QtQuick based components set"
++    TYPE RUNTIME
++)
++
++find_package(KF6KirigamiAddons 0.10.0 CONFIG)
++set_package_properties(KF6KirigamiAddons PROPERTIES
++    DESCRIPTION "Extra controls for Kirigami applications"
++    PURPOSE "Required at runtime for the User KCM"
++    TYPE RUNTIME
++)
++
++# there's no NetworkManager on FreeBSD'
++cmake_dependent_option(BUILD_GEOTIMEZONED "Support location-based system time zone changes" TRUE "LINUX" FALSE)
++if (BUILD_GEOTIMEZONED)
++    find_package(KF6NetworkManagerQt ${KF6_MIN_VERSION} CONFIG REQUIRED)
++endif()
++
++find_package(KF6QuickCharts ${KF6_MIN_VERSION} CONFIG)
++set_package_properties(KF6QuickCharts PROPERTIES
++    DESCRIPTION "Used for rendering charts"
++    TYPE RUNTIME
++)
++
++find_package(KF6UserFeedback)
++
++find_package(KF6Baloo)
++set_package_properties(KF6Baloo PROPERTIES DESCRIPTION "File Searching"
++                       TYPE RECOMMENDED
++                       PURPOSE "Needed for the File Search runner."
++                      )
++
++pkg_check_modules(QALCULATE libqalculate>2.0 IMPORTED_TARGET)
++set_package_properties(QALCULATE PROPERTIES
++   DESCRIPTION "A library for calculations, used in runners/calculator"
++   TYPE REQUIRED)
++pkg_check_modules(DBus dbus-1 REQUIRED IMPORTED_TARGET)
++
++find_package(KWinDBusInterface CONFIG REQUIRED)
++find_package(ScreenSaverDBusInterface CONFIG REQUIRED)
++
++# Used in kcm_autostart
++pkg_check_modules(SYSTEMD "systemd")
++
++find_package(Canberra)
++set_package_properties(Canberra PROPERTIES
++    PURPOSE "Needed to preview notification sounds"
++    TYPE REQUIRED)
++
++find_package(ZLIB)
++set_package_properties(ZLIB PROPERTIES DESCRIPTION "Support for gzip compressed files and data streams"
++                       URL "https://www.zlib.net"
++                       TYPE REQUIRED
++                      )
++
++find_package(Freetype)
++set_package_properties(Freetype PROPERTIES DESCRIPTION "Software library to render fonts"
++                       URL "https://freetype.org"
++                       TYPE OPTIONAL
++                      )
++
++find_package(Fontconfig)
++set_package_properties(Fontconfig PROPERTIES DESCRIPTION "Font access configuration library"
++                       URL "https://www.freedesktop.org/wiki/Software/fontconfig"
++                       TYPE OPTIONAL
++                       PURPOSE "Needed to build font configuration and installation tools"
++                      )
++
++find_package(PackageKitQt6)
++set_package_properties(PackageKitQt6
++        PROPERTIES DESCRIPTION "Software Manager integration"
++        TYPE OPTIONAL
++        PURPOSE "Used to install additional language packages on demand and integrate for offline updates"
++)
++option(PACKAGEKIT_OFFLINE_UPDATES "Integrate with PackageKit for offline updates" OFF)
++add_feature_info(PACKAGEKIT_OFFLINE_UPDATES PackageKitQt6_FOUND "Integrate with PackageKit for offline updates")
++set(PACKAGEKIT_OFFLINE_UPDATES ${PackageKitQt6_FOUND})
++
++if(WITH_X11)
++    find_package(X11)
++    set_package_properties(X11 PROPERTIES DESCRIPTION "X11 libraries"
++                            URL "https://www.x.org"
++                            TYPE REQUIRED
++                            PURPOSE "Required for building the X11 based workspace")
++    function(check_X11_lib _lib)
++        if (NOT TARGET X11::${_lib})
++            message(SEND_ERROR "Required component ${_lib} of X11 was not found")
++        endif()
++    endfunction()
++    check_X11_lib(ICE)
++    check_X11_lib(SM)
++    check_X11_lib(X11)
++    check_X11_lib(Xau)
++    check_X11_lib(Xcursor)
++    check_X11_lib(Xfixes)
++    check_X11_lib(Xft)
++    check_X11_lib(Xrender)
++    check_X11_lib(Xtst)
++
++    set(HAVE_X11 1)
++    set(HAVE_XCURSOR 1)
++    set(HAVE_XFIXES 1)
++
++    find_package(XCB MODULE REQUIRED COMPONENTS AUX XCB CURSOR RANDR IMAGE)
++    set_package_properties(XCB PROPERTIES TYPE REQUIRED)
++else()
++    set(HAVE_X11 0)
++    set(HAVE_XCURSOR 0)
++    set(HAVE_XFIXES 0)
++endif()
++
++# FreeBSD systems might have libxcrypt but their shadow equivalent doesn't use it
++if(CMAKE_SYSTEM_NAME MATCHES "Linux")
++    pkg_check_modules(libxcrypt libxcrypt>=4)
++    if(libxcrypt_FOUND)
++        set(HAVE_CRYPT_GENSALT true)
++    endif()
++endif()
++
++find_package(Qt6WaylandClient COMPONENTS Private)
++find_package(PlasmaWaylandProtocols 1.23.0 REQUIRED)
++find_package(Wayland REQUIRED COMPONENTS Client Server) # Server is used in autotests
++
++if(FONTCONFIG_FOUND)
++  # kfontinst
++  find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS PrintSupport)
++endif()
++
++find_package(AppStreamQt 1.0) # 1.0 will be the first release to support Qt6
++set_package_properties(AppStreamQt PROPERTIES DESCRIPTION "Access metadata for listing available software"
++                       URL "https://www.freedesktop.org/wiki/Distributions/AppStream/"
++                       TYPE OPTIONAL)
++
++if(AppStreamQt_FOUND)
++    set(HAVE_APPSTREAMQT true)
++endif()
++
++find_package(UDev REQUIRED)
++set_package_properties(UDev PROPERTIES
++    PURPOSE "Allows to play notification sounds when (un)plugging devices"
++    TYPE REQUIRED
++)
++
++# Region & Language KCM
++if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
++    # notes for packager:
++    # This is the macro definition part of Region & Language KCM
++    # Depending on your distributions, the KCM behaves differently
++    # For Ubuntu based systems, this KCM uses "check-language-support" and PackageKit
++    # to install relevant fonts and packages
++    # You should enable option UBUNTU_PACKAGEKIT (it's auto detected though)
++    #
++    # For Glibc systems that don't come with pre-generated locales, such as ArchLinux
++    # This KCM uses "/etc/locale.gen" and "locale-gen" to generate configured locales
++    # and display a note to let user install fonts themselves if required
++    # You shouldn't required to do anything in this case
++    #
++    # For Glibc systems that come with pre-generated locales, such as Fedora and openSUSE
++    # a note to let user install fonts themselves if required is displayed
++    # You should enable GLIBC_LOCALE_PREGENERATED option
++    #
++    # For non-glibc systems such as VoidLinux and *BSD
++    # A warning of configure locale manually is displayed (although the relevant ENVs are set by Plasma)
++    # You should disable GLIBC_LOCALE_GEN option
++
++
++    # find out if the build system is Ubuntu based
++    if (${CMAKE_VERSION} VERSION_LESS 3.22)
++        find_program(LSB_RELEASE_EXEC lsb_release)
++        execute_process(COMMAND ${LSB_RELEASE_EXEC} -is
++            OUTPUT_VARIABLE DISTRO_NAME
++            OUTPUT_STRIP_TRAILING_WHITESPACE
++        )
++        string(TOLOWER "${DISTRO_NAME}" DISTRO_NAME)
++    else()
++        cmake_host_system_information(RESULT DISTRO_NAME QUERY DISTRIB_ID)
++        cmake_host_system_information(RESULT DISTRO_ID_LIKE QUERY DISTRIB_ID_LIKE)
++    endif()
++
++    string(COMPARE EQUAL "ubuntu" "${DISTRO_NAME}" SYSTEM_UBUNTU_BASED)
++    string(FIND "${DISTRO_ID_LIKE}" "ubuntu" FINDINDEX)
++    if(NOT (FINDINDEX EQUAL -1))
++        set(SYSTEM_UBUNTU_BASED ON)
++        find_program(LANGUAGE_SELECTOR_COMMON "check-language-support" DOC "Required for ubuntu-based distros to generate locale")
++    endif()
++
++    set(UBUNTU_LOCALE FALSE)
++    option(UBUNTU_PACKAGEKIT "Install required package for language on Ubuntu Based systems, PackageKitQt6 required" ${SYSTEM_UBUNTU_BASED})
++    if(UBUNTU_PACKAGEKIT)
++        set(UBUNTU_LOCALE ${PackageKitQt6_FOUND})
++    endif()
++
++    set(GLIBC_LOCALE_GEN_DEFAULT ON)
++    if(UBUNTU_LOCALE)
++        set(GLIBC_LOCALE_GEN_DEFAULT OFF)
++    endif()
++
++    option(GLIBC_LOCALE_GEN "Auto generate Glibc locale with locale-gen and /etc/locale.gen" ${GLIBC_LOCALE_GEN_DEFAULT})
++    if(GLIBC_LOCALE_GEN AND UBUNTU_LOCALE)
++        message(FATAL_ERROR "UBUNTU_PACKAGEKIT and GLIBC_LOCALE_GEN both enabled, only UBUNTU_PACKEGKIT will be used")
++    endif()
++    if(GLIBC_LOCALE_GEN)
++        set(GLIBC_LOCALE_AUTO TRUE)
++    endif()
++    set(REGION_LANG_GENERATE_LOCALE_HELPER FALSE)
++    if(UBUNTU_LOCALE OR GLIBC_LOCALE_GEN)
++        set(REGION_LANG_GENERATE_LOCALE_HELPER TRUE)
++    endif()
++
++    option(GLIBC_LOCALE_PREGENERATED "Systems that don't require locale generation. Such as openSUSE or Fedora" OFF)
++    if(GLIBC_LOCALE_PREGENERATED)
++        set(GLIBC_LOCALE_GENERATED TRUE)
++    endif()
++    if(REGION_LANG_GENERATE_LOCALE_HELPER AND GLIBC_LOCALE_PREGENERATED)
++        message(FATAL_ERROR "(UBUNTU_PACKAGEKIT || GLIBC_LOCALE_GEN) and GLIBC_LOCALE_PREGENERATED both enabled")
++    endif()
++
++    option(GLIBC_LOCALE "Build with glibc-compatible locale infrastructure" ON)
++    add_feature_info(GLIBC_LOCALE GLIBC_LOCALE "Locale support is glibc based")
++    add_feature_info(UBUNTU_LOCALE UBUNTU_LOCALE "Install language packages on Ubuntu-like systems")
++    add_feature_info(GLIBC_LOCALE_GEN GLIBC_LOCALE_GEN "Generate glibc locales")
++    add_feature_info(GLIBC_LOCALE_PREGENERATED GLIBC_LOCALE_PREGENERATED "glibc locales are pregenerated")
++    ################## Find libraries ###################
++    if(REGION_LANG_GENERATE_LOCALE_HELPER)
++        find_package(PolkitQt6-1)
++        set_package_properties(PolkitQt6-1
++                PROPERTIES DESCRIPTION "DBus interface wrapper for Polkit"
++                PURPOSE "Communicate with localegen helper in region & lang kcm"
++                TYPE REQUIRED
++        )
++    endif()
++endif()
++
++find_package(ICU COMPONENTS i18n uc)
++set_package_properties(ICU
++        PROPERTIES DESCRIPTION "Unicode and Globalization support for software applications"
++        TYPE REQUIRED
++        PURPOSE "Better application groups in Kicker, timezone support"
++        )
++if(ICU_FOUND)
++    set(HAVE_ICU TRUE)
++endif()
++
++find_package(KExiv2Qt6)
++set_package_properties(KExiv2Qt6
++        PROPERTIES URL "https://commits.kde.org/libkexiv2"
++        DESCRIPTION "Image metadata support"
++        TYPE OPTIONAL
++        PURPOSE "Provides metadata for image wallpaper plugin"
++        )
++if(KExiv2Qt6_FOUND)
++    set(HAVE_KExiv2 TRUE)
++endif()
++
++find_package(KIOExtras)
++set_package_properties(KIOExtras PROPERTIES DESCRIPTION "Common KIO slaves for operations."
++                                       PURPOSE "Show thumbnails in wallpaper selection."
++                                       TYPE RUNTIME
++                                        )
++
++find_package(KIOFuse)
++set_package_properties(KIOFuse PROPERTIES DESCRIPTION "Provide KIO support to legacy applications. "
++                                      TYPE RUNTIME
++                                      )
++
++find_package(KNightTime ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
++
++find_package(Union ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
++
++# Clipboard applet
++ecm_find_qmlmodule(org.kde.prison 1.0)
++
++# Is building in KDE CI
++if(DEFINED ENV{KDECI_BUILD})
++    set(KDECI_BUILD true)
++endif()
++
++include(ConfigureChecks.cmake)
++
++include_directories("${CMAKE_CURRENT_BINARY_DIR}")
++
++ecm_set_disabled_deprecation_versions(
++    QT 5.15.2
++    KF 5.98.0
++)
++
++configure_file(config-workspace.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config-workspace.h)
++configure_file(config-X11.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config-X11.h)
++configure_file(config-appstream.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config-appstream.h )
++configure_file(config-KDECI_BUILD.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config-KDECI_BUILD.h )
++add_subdirectory(login-sessions)
++add_subdirectory(lookandfeel)
++
++if (INSTALL_SDDM_WAYLAND_SESSION)
++    install(FILES sddm-wayland-session/plasma-wayland.conf DESTINATION ${CMAKE_INSTALL_PREFIX}/lib/sddm/sddm.conf.d)
++else()
++    message(STATUS "INSTALL_SDDM_WAYLAND_SESSION is disabled. As soon as it's installed, SDDM will default to use Wayland and KWin for its greeter session (BETA, do not deploy to final users yet).")
++endif()
++
++install(FILES portal-configuration/kde-portals.conf DESTINATION ${KDE_INSTALL_DATADIR}/xdg-desktop-portal)
++
++add_definitions(-DQT_NO_URL_CAST_FROM_STRING)
++
++# locate qdbus in the Qt path because not every distro makes a symlink at /usr/bin/qdbus
++ecm_query_qt(QtBinariesDir QT_INSTALL_BINS)
++
++if(KF6DocTools_FOUND)
++  add_subdirectory(doc)
++  kdoctools_install(po)
++endif()
++add_subdirectory(libklookandfeel)
++add_subdirectory(libkworkspace)
++add_subdirectory(libdbusmenuqt)
++add_subdirectory(appmenu)
++add_subdirectory(oom_notifier)
++
++add_subdirectory(libclock)
++add_subdirectory(libtaskmanager)
++add_subdirectory(libkmpris)
++add_subdirectory(libnotificationmanager)
++add_subdirectory(components)
++
++add_subdirectory(plasma-windowed)
++add_subdirectory(shell)
++add_subdirectory(freespacenotifier)
++add_subdirectory(klipper)
++add_subdirectory(krunner)
++if(WITH_X11)
++    add_subdirectory(ksmserver)
++endif()
++add_subdirectory(logout-greeter)
++add_subdirectory(ksplash)
++add_subdirectory(statusnotifierwatcher)
++add_subdirectory(startkde)
++add_subdirectory(themes)
++
++add_subdirectory(kcms)
++
++add_subdirectory(containmentactions)
++add_subdirectory(runners)
++add_subdirectory(applets)
++add_subdirectory(wallpapers)
++
++add_subdirectory(kioworkers)
++add_subdirectory(ktimezoned)
++if(TARGET KF6::NetworkManagerQt)
++    add_subdirectory(geotimezoned)
++endif()
++add_subdirectory(menu)
++add_subdirectory(donationmessage)
++
++add_subdirectory(interactiveconsole)
++
++# This ensures pressing the eject button on a CD drive ejects the disc
++# It listens to the Solid::OpticalDrive::ejectPressed signal that is only
++# supported by Solid in the HAL backend and does nothing with UDev
++if(CMAKE_SYSTEM_NAME MATCHES FreeBSD)
++add_subdirectory(solidautoeject)
++endif()
++
++ecm_optional_add_subdirectory(xembed-sni-proxy)
++
++if (WITH_X11)
++    #TODO port away from X11
++    ecm_optional_add_subdirectory(gmenu-dbusmenu-proxy)
++endif()
++
++add_subdirectory(soliduiserver)
++
++add_subdirectory(plasmacalendarintegration)
++
++add_subdirectory(appiumtests)
++
++add_subdirectory(devicenotifications)
++
++add_subdirectory(ksecretprompter)
++
++ki18n_install(po)
++
++install(FILES completions/plasmashell.zsh RENAME _plasmashell DESTINATION ${KDE_INSTALL_ZSHAUTOCOMPLETEDIR})
++
++ecm_qt_install_logging_categories(
++    EXPORT PLASMAWORKSPACE
++    FILE plasma-workspace.categories
++    DESTINATION ${KDE_INSTALL_LOGGINGCATEGORIESDIR}
++)
++
++
++feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)
++
++# add clang-format target for all our real source files
++file(GLOB_RECURSE ALL_CLANG_FORMAT_SOURCE_FILES *.cpp *.h)
++kde_clang_format(${ALL_CLANG_FORMAT_SOURCE_FILES})
++kde_configure_git_pre_commit_hook(CHECKS CLANG_FORMAT)
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/applets/kicker/CMakeLists.txt plasma-workspace-6.8.4/applets/kicker/CMakeLists.txt
+--- plasma-workspace-6.8.4/applets/kicker/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/applets/kicker/CMakeLists.txt	2026-12-25 14:54:54.502394280 +0000
+@@ -76,15 +76,19 @@
+                       KF6::Runner
+                       KF6::Service
+                       KF6::WindowSystem
+-                      Wayland::Client
+                       PW::KWorkspace)
+ 
+-qt_generate_wayland_protocol_client_sources(kickerplugin
++if(WITH_WAYLAND)
++    qt_generate_wayland_protocol_client_sources(kickerplugin
+     PRIVATE_CODE
+     FILES
+-        "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml"
+-)
++    "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml"
++    )
++endif()
+ 
++if(WITH_WAYLAND)
++    target_link_libraries(kickerplugin PRIVATE Wayland::Client)
++endif()
+ if (${HAVE_APPSTREAMQT})
+ target_link_libraries(kickerplugin PRIVATE AppStreamQt)
+ endif()
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/applets/notifications/CMakeLists.txt plasma-workspace-6.8.4/applets/notifications/CMakeLists.txt
+--- plasma-workspace-6.8.4/applets/notifications/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/applets/notifications/CMakeLists.txt	2026-12-25 14:56:00.159058460 +0000
+@@ -67,12 +67,14 @@
+     NotificationPopup.qml
+ )
+ 
+-qt_generate_wayland_protocol_client_sources(org.kde.plasma.notifications
++if(WITH_WAYLAND)
++    qt_generate_wayland_protocol_client_sources(org.kde.plasma.notifications
+     PRIVATE_CODE
+     FILES
+-        "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml"
+-        "${Wayland_DATADIR}/wayland.xml"
+-)
++    "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml"
++    "${Wayland_DATADIR}/wayland.xml"
++    )
++endif()
+ 
+ target_link_libraries(org.kde.plasma.notifications PRIVATE
+                       Qt::Gui
+@@ -88,9 +90,11 @@
+                       KF6::Notifications # for KNotificationJobUiDelegate
+                       KF6::Service # KSycoca
+                       PW::LibNotificationManager
+-                      Wayland::Client
+                       )
+ 
++if(WITH_WAYLAND)
++    target_link_libraries(org.kde.plasma.notifications PRIVATE Wayland::Client)
++endif()
+ ecm_qt_declare_logging_category(org.kde.plasma.notifications
+     HEADER notifications_debug.h
+     IDENTIFIER PLASMA_APPLET_NOTIFICATIONS_DEBUG
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/applets/systemtray/statusnotifieritemsource.cpp plasma-workspace-6.8.4/applets/systemtray/statusnotifieritemsource.cpp
+--- plasma-workspace-6.8.4/applets/systemtray/statusnotifieritemsource.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/applets/systemtray/statusnotifieritemsource.cpp	2026-12-25 16:15:54.845543336 +0000
+@@ -13,7 +13,9 @@
+ #include <KIconColors>
+ #include <KIconEngine>
+ #include <KIconLoader>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <KWaylandExtras>
++#endif
+ #include <KWindowSystem>
+ #include <Plasma/Theme>
+ 
+@@ -63,11 +65,15 @@
+             sendClickedEvent(id);
+             return;
+         }
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         auto tokenFuture = KWaylandExtras::xdgActivationToken(menu()->window()->windowHandle(), {});
+         tokenFuture.then(m_source, [this, id](const QString &token) {
+             m_source->provideXdgActivationToken(token);
+             sendClickedEvent(id);
+         });
++#else
++        sendClickedEvent(id);
++#endif
+     }
+ 
+ private:
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/applets/systemtray/systemtray.cpp plasma-workspace-6.8.4/applets/systemtray/systemtray.cpp
+--- plasma-workspace-6.8.4/applets/systemtray/systemtray.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/applets/systemtray/systemtray.cpp	2026-12-25 16:15:54.845543336 +0000
+@@ -35,7 +35,9 @@
+ #include <KAcceleratorManager>
+ #include <KActionCollection>
+ #include <KSharedConfig>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <KWaylandExtras>
++#endif
+ #include <KWindowSystem>
+ 
+ using namespace Qt::StringLiterals;
+@@ -525,11 +527,17 @@
+ 
+     QWindow *window = nullptr;
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     auto tokenFuture = KWaylandExtras::xdgActivationToken(window, {});
+     tokenFuture.then(source, [source, service, pos](const QString &token) {
+         source->provideXdgActivationToken(token);
+         source->activate(pos.x(), pos.y());
+     });
++#else
++    Q_UNUSED(window);
++    Q_UNUSED(service);
++    source->activate(pos.x(), pos.y());
++#endif
+ }
+ 
+ void SystemTray::secondaryActivate(const QString &service, QPoint pos)
+@@ -543,11 +551,16 @@
+ 
+     QWindow *window = nullptr;
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     auto tokenFuture = KWaylandExtras::xdgActivationToken(window, {});
+     tokenFuture.then(source, [source, pos](const QString &token) {
+         source->provideXdgActivationToken(token);
+         source->secondaryActivate(pos.x(), pos.y());
+     });
++#else
++    Q_UNUSED(window);
++    source->secondaryActivate(pos.x(), pos.y());
++#endif
+ }
+ 
+ void SystemTray::openContextMenu(const QString &service, QPoint pos, QQuickItem *statusNotifierIcon)
+@@ -573,11 +586,16 @@
+ 
+     QWindow *window = nullptr;
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     auto tokenFuture = KWaylandExtras::xdgActivationToken(window, {});
+     tokenFuture.then(source, [source, pos](const QString &token) {
+         source->provideXdgActivationToken(token);
+         source->contextMenu(pos.x(), pos.y());
+     });
++#else
++    Q_UNUSED(window);
++    source->contextMenu(pos.x(), pos.y());
++#endif
+ }
+ 
+ void SystemTray::scroll(const QString &service, int delta, const QString &direction)
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/applets/systemtray/systemtraymodel.cpp plasma-workspace-6.8.4/applets/systemtray/systemtraymodel.cpp
+--- plasma-workspace-6.8.4/applets/systemtray/systemtraymodel.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/applets/systemtray/systemtraymodel.cpp	2026-12-25 16:17:37.945539428 +0000
+@@ -20,7 +20,9 @@
+ #include <KLocalizedString>
+ #include <KNotificationJobUiDelegate>
+ #include <KService>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <KWaylandExtras>
++#endif
+ #include <Plasma/Applet>
+ #include <PlasmaQuick/AppletQuickItem>
+ 
+@@ -533,6 +535,7 @@
+         return;
+     }
+     const auto &app = m_backgroundApps.at(index.row());
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     auto tokenFuture = KWaylandExtras::xdgActivationToken(nullptr, app.appId);
+     tokenFuture.then([service = app.service](const QString &token) {
+         auto job = new KIO::ApplicationLauncherJob(service);
+@@ -541,6 +544,13 @@
+         job->setUiDelegate(delegate);
+         job->start();
+     });
++#else
++    auto job = new KIO::ApplicationLauncherJob(app.service);
++    auto delegate = new KNotificationJobUiDelegate(KJobUiDelegate::AutoErrorHandlingEnabled);
++    job->setUiDelegate(delegate);
++    job->setFinishedNotificationHidden(true);
++    job->start();
++#endif
+ 
+     // Remove it from the model immediately - if things didnt work it will appear on the next update
+     // Better the errorneous case is a bit weird than the normal one
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/appmenu/CMakeLists.txt plasma-workspace-6.8.4/appmenu/CMakeLists.txt
+--- plasma-workspace-6.8.4/appmenu/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/appmenu/CMakeLists.txt	2026-12-25 14:45:19.769082745 +0000
+@@ -1,21 +1,25 @@
+ include(CheckCXXSourceCompiles)
+ 
+-set(_appmenu_saved_required_libraries "${CMAKE_REQUIRED_LIBRARIES}")
+-list(APPEND CMAKE_REQUIRED_LIBRARIES Qt::WaylandClientPrivate Qt::GuiPrivate)
+-check_cxx_source_compiles("
+-    #include <QtWaylandClient/private/qwaylanddisplay_p.h>
+-    #include <QtWaylandClient/private/qwaylandwindow_p.h>
+-
+-    int main()
+-    {
+-        auto display = static_cast<QtWaylandClient::QWaylandDisplay *>(nullptr);
+-        auto device = static_cast<QtWaylandClient::QWaylandInputDevice *>(nullptr);
+-        auto window = static_cast<QtWaylandClient::QWaylandWindow *>(nullptr);
+-        display->setLastInputDevice(device, 1, window->waylandSurface());
+-        return 0;
+-    }
+-" HAVE_QT_WAYLAND_SETLASTINPUTDEVICE_SURFACE)
+-set(CMAKE_REQUIRED_LIBRARIES "${_appmenu_saved_required_libraries}")
++if(WITH_WAYLAND)
++    set(_appmenu_saved_required_libraries "${CMAKE_REQUIRED_LIBRARIES}")
++    list(APPEND CMAKE_REQUIRED_LIBRARIES Qt::WaylandClientPrivate Qt::GuiPrivate)
++    check_cxx_source_compiles("
++        #include <QtWaylandClient/private/qwaylanddisplay_p.h>
++        #include <QtWaylandClient/private/qwaylandwindow_p.h>
++
++        int main()
++        {
++            auto display = static_cast<QtWaylandClient::QWaylandDisplay *>(nullptr);
++            auto device = static_cast<QtWaylandClient::QWaylandInputDevice *>(nullptr);
++            auto window = static_cast<QtWaylandClient::QWaylandWindow *>(nullptr);
++            display->setLastInputDevice(device, 1, window->waylandSurface());
++            return 0;
++        }
++    " HAVE_QT_WAYLAND_SETLASTINPUTDEVICE_SURFACE)
++    set(CMAKE_REQUIRED_LIBRARIES "${_appmenu_saved_required_libraries}")
++else()
++    set(HAVE_QT_WAYLAND_SETLASTINPUTDEVICE_SURFACE FALSE CACHE BOOL "" FORCE)
++endif()
+ 
+ set(kded_appmenu_SRCS
+     appmenu.cpp
+@@ -43,23 +47,26 @@
+ 
+ pkg_check_modules(XKBCommon REQUIRED IMPORTED_TARGET xkbcommon)
+ 
+-qt_generate_wayland_protocol_client_sources(appmenu
++if(WITH_WAYLAND)
++    qt_generate_wayland_protocol_client_sources(appmenu
+     PRIVATE_CODE
+     FILES
+-        "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml"
+-)
++    "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml"
++    )
++endif()
+ 
+ target_link_libraries(appmenu
+     Qt::DBus
+-    Qt::WaylandClientPrivate
+     KF6::DBusAddons
+     KF6::KIOCore
+     KF6::WindowSystem
+-    Wayland::Client
+     PkgConfig::XKBCommon
+     Plasma::PlasmaQuick
+     dbusmenuqt
+ )
++if(WITH_WAYLAND)
++    target_link_libraries(appmenu Qt::WaylandClientPrivate Wayland::Client)
++endif()
+ if (HAVE_X11)
+     target_link_libraries(appmenu XCB::XCB)
+ endif()
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/appmenu/appmenu.cpp plasma-workspace-6.8.4/appmenu/appmenu.cpp
+--- plasma-workspace-6.8.4/appmenu/appmenu.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/appmenu/appmenu.cpp	2026-12-25 16:29:19.755512819 +0000
+@@ -20,9 +20,12 @@
+ #include <QMenu>
+ #include <QPainter>
+ #include <QRasterWindow>
++#include <QScreen>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <private/qwaylanddisplay_p.h>
+ #include <private/qwaylandinputdevice_p.h>
+ #include <private/qwaylandwindow_p.h>
++#endif
+ 
+ #include <PlasmaQuick/PlasmaShellWaylandIntegration>
+ 
+@@ -257,7 +260,8 @@
+ 
+ void AppMenuModule::ensureSerial(QWindow *w)
+ {
+-    // HACK we need an input serial to create popups but Qt only sets them on click
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
++// HACK we need an input serial to create popups but Qt only sets them on click
+     if (auto waylandApp = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>()) {
+         if (!waylandApp->lastInputSerial()) {
+             auto waylandWindow = dynamic_cast<QtWaylandClient::QWaylandWindow *>(w->handle());
+@@ -271,6 +275,9 @@
+             }
+         }
+     }
++#else
++    Q_UNUSED(w);
++#endif
+ }
+ 
+ #include "appmenu.moc"
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/components/keyboardlayout/CMakeLists.txt plasma-workspace-6.8.4/components/keyboardlayout/CMakeLists.txt
+--- plasma-workspace-6.8.4/components/keyboardlayout/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/components/keyboardlayout/CMakeLists.txt	2026-12-25 14:48:32.559075429 +0000
+@@ -4,7 +4,11 @@
+         PROPERTIES INCLUDE layoutnames.h)
+ 
+ qt_add_dbus_interface(keyboardlayoutplugin_SRCS "org.kde.KeyboardLayouts.xml" keyboard_layout_interface)
+-qt_add_dbus_interface(keyboardlayoutplugin_SRCS "${KWIN_VIRTUALKEYBOARD_INTERFACE}" virtualkeyboard_interface)
++if(WITH_WAYLAND AND KWIN_VIRTUALKEYBOARD_INTERFACE)
++    qt_add_dbus_interface(keyboardlayoutplugin_SRCS "${KWIN_VIRTUALKEYBOARD_INTERFACE}" virtualkeyboard_interface)
++else()
++    target_compile_definitions(keyboardlayoutplugin PRIVATE WITHOUT_KWIN_VIRTUALKEYBOARD_INTERFACE)
++endif()
+ 
+ target_sources(keyboardlayoutplugin PRIVATE
+     keyboardlayout.cpp keyboardlayout.h
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/components/keyboardlayout/virtualkeyboard.cpp plasma-workspace-6.8.4/components/keyboardlayout/virtualkeyboard.cpp
+--- plasma-workspace-6.8.4/components/keyboardlayout/virtualkeyboard.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/components/keyboardlayout/virtualkeyboard.cpp	2026-12-25 15:35:58.138967540 +0000
+@@ -7,8 +7,11 @@
+ 
+ #include "virtualkeyboard.h"
+ 
++#ifndef WITHOUT_KWIN_VIRTUALKEYBOARD_INTERFACE
+ #include <QDBusPendingCallWatcher>
++#endif
+ 
++#ifndef WITHOUT_KWIN_VIRTUALKEYBOARD_INTERFACE
+ KwinVirtualKeyboardInterface::KwinVirtualKeyboardInterface()
+     : OrgKdeKwinVirtualKeyboardInterface(QStringLiteral("org.kde.KWin"), QStringLiteral("/VirtualKeyboard"), QDBusConnection::sessionBus())
+ {
+@@ -48,5 +51,6 @@
+         }
+     });
+ }
++#endif
+ 
+ #include "moc_virtualkeyboard.cpp"
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/components/keyboardlayout/virtualkeyboard.h plasma-workspace-6.8.4/components/keyboardlayout/virtualkeyboard.h
+--- plasma-workspace-6.8.4/components/keyboardlayout/virtualkeyboard.h	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/components/keyboardlayout/virtualkeyboard.h	2026-12-25 15:15:21.455681099 +0000
+@@ -9,8 +9,11 @@
+ 
+ #include <qqmlregistration.h>
+ 
++#ifndef WITHOUT_KWIN_VIRTUALKEYBOARD_INTERFACE
+ #include "virtualkeyboard_interface.h"
++#endif
+ 
++#ifndef WITHOUT_KWIN_VIRTUALKEYBOARD_INTERFACE
+ class KwinVirtualKeyboardInterface : public OrgKdeKwinVirtualKeyboardInterface
+ {
+     Q_OBJECT
+@@ -50,3 +53,5 @@
+ 
+     bool m_willShowOnActive = false;
+ };
++
++#endif
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/devicenotifications/CMakeLists.txt plasma-workspace-6.8.4/devicenotifications/CMakeLists.txt
+--- plasma-workspace-6.8.4/devicenotifications/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/devicenotifications/CMakeLists.txt	2026-12-25 15:01:34.132379131 +0000
+@@ -1,17 +1,24 @@
+-add_definitions(-DTRANSLATION_DOMAIN=\"kded_devicenotifications\")
++add_definitions(-DTRANSLATION_DOMAIN="kded_devicenotifications")
+ 
+ kcoreaddons_add_plugin(devicenotifications SOURCES devicenotifications.cpp devicenotifications.h INSTALL_NAMESPACE "kf6/kded")
+ 
+-qt6_generate_wayland_protocol_client_sources(devicenotifications
+-    FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-device-v2.xml PRIVATE_CODE
+-)
++if(WITH_WAYLAND)
++    qt6_generate_wayland_protocol_client_sources(devicenotifications
++        FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-device-v2.xml PRIVATE_CODE
++    )
++endif()
+ 
+ target_link_libraries(devicenotifications
+-    Qt6::WaylandClient
+     KF6::DBusAddons
+     KF6::CoreAddons
+     KF6::I18n
+     KF6::Notifications
+     UDev::UDev
+-    Wayland::Client
+ )
++
++if(WITH_WAYLAND)
++    target_link_libraries(devicenotifications
++        Qt6::WaylandClient
++        Wayland::Client
++    )
++endif()
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/devicenotifications/devicenotifications.cpp plasma-workspace-6.8.4/devicenotifications/devicenotifications.cpp
+--- plasma-workspace-6.8.4/devicenotifications/devicenotifications.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/devicenotifications/devicenotifications.cpp	2026-12-25 15:30:13.195647289 +0000
+@@ -14,7 +14,9 @@
+ #include <chrono>
+ 
+ #include <knotification.h>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <wayland-client.h>
++#endif
+ 
+ K_PLUGIN_CLASS_WITH_JSON(KdedDeviceNotifications, "devicenotifications.json")
+ 
+@@ -264,6 +266,7 @@
+     }
+ }
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ OutputDeviceRegistry::OutputDeviceRegistry()
+     : QWaylandClientExtensionTemplate<OutputDeviceRegistry>(26)
+ {
+@@ -379,6 +382,7 @@
+ {
+     delete this;
+ }
++#endif
+ 
+ KdedDeviceNotifications::KdedDeviceNotifications(QObject *parent, const QList<QVariant> &)
+     : KDEDModule(parent)
+@@ -393,17 +397,22 @@
+     connect(&m_udev, &Udev::deviceAdded, this, &KdedDeviceNotifications::onDeviceAdded);
+     connect(&m_udev, &Udev::deviceRemoved, this, &KdedDeviceNotifications::onDeviceRemoved);
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     setupWaylandOutputListener();
++#endif
+ }
+ 
+ KdedDeviceNotifications::~KdedDeviceNotifications()
+ {
+     // The output device registry will be deleted when the finished event is received from the compositor.
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     if (m_outputRegistry) {
+         m_outputRegistry->stop();
+     }
++#endif
+ }
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ void KdedDeviceNotifications::setupWaylandOutputListener()
+ {
+     auto waylandApp = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
+@@ -455,6 +464,7 @@
+     static const wl_callback_listener syncCallbackListener{syncDone};
+     wl_callback_add_listener(syncCallback, &syncCallbackListener, this);
+ }
++#endif
+ 
+ void KdedDeviceNotifications::dismissUsbDeviceAdded()
+ {
+@@ -467,7 +477,9 @@
+ void KdedDeviceNotifications::notifyOutputAdded()
+ {
+     const bool hadOutputs = m_lastOutputCount > 0;
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     m_lastOutputCount = m_outputRegistry->count();
++#endif
+ 
+     if (m_deviceAddedTimer.isActive()) {
+         return;
+@@ -494,7 +506,9 @@
+ 
+ void KdedDeviceNotifications::notifyOutputRemoved()
+ {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     m_lastOutputCount = m_outputRegistry->count();
++#endif
+     const bool hasOutputs = m_lastOutputCount > 0;
+ 
+     if (!hasOutputs) {
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/devicenotifications/devicenotifications.h plasma-workspace-6.8.4/devicenotifications/devicenotifications.h
+--- plasma-workspace-6.8.4/devicenotifications/devicenotifications.h	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/devicenotifications/devicenotifications.h	2026-12-25 15:18:24.862340808 +0000
+@@ -12,12 +12,16 @@
+ #include <QSocketNotifier>
+ #include <QString>
+ #include <QTimer>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <QWaylandClientExtensionTemplate>
++#endif
+ 
+ #include <KDEDModule>
+ #include <KNotification>
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include "qwayland-kde-output-device-v2.h"
++#endif
+ #include <libudev.h>
+ 
+ class UdevDevice
+@@ -75,6 +79,7 @@
+     QSocketNotifier *m_notifier = nullptr;
+ };
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ class OutputDevice : public QObject, public QtWayland::kde_output_device_v2
+ {
+     Q_OBJECT
+@@ -145,6 +150,8 @@
+     std::vector<std::unique_ptr<OutputDevice>> m_outputDevices;
+ };
+ 
++#endif
++
+ class KdedDeviceNotifications : public KDEDModule
+ {
+     Q_OBJECT
+@@ -154,7 +161,9 @@
+     KdedDeviceNotifications(QObject *parent, const QVariantList &args);
+     ~KdedDeviceNotifications() override;
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     void setupWaylandOutputListener();
++#endif
+ 
+     Q_SCRIPTABLE void dismissUsbDeviceAdded();
+ 
+@@ -168,7 +177,9 @@
+     QHash<QString, QString> m_displayNames;
+     QList<QString> m_removableDevices;
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     OutputDeviceRegistry *m_outputRegistry = nullptr;
++#endif
+     QList<QString> m_recentlyRemovedOutputs;
+     bool m_initialOutputsReceived = false;
+     int m_lastOutputCount = 0;
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/kcms/colors/colors.cpp plasma-workspace-6.8.4/kcms/colors/colors.cpp
+--- plasma-workspace-6.8.4/kcms/colors/colors.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/kcms/colors/colors.cpp	2026-12-25 15:56:07.732255025 +0000
+@@ -31,7 +31,9 @@
+ #include <KConfigGroup>
+ #include <KLocalizedString>
+ #include <KPluginFactory>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <KWaylandExtras>
++#endif
+ #include <KWindowSystem>
+ 
+ #include <KIO/DeleteJob>
+@@ -356,7 +358,9 @@
+         }
+         if (ctx && ctx->window()) {
+             if (QWindow *actualWindow = QQuickRenderControl::renderWindowFor(ctx->window())) {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+                 KWaylandExtras::unexportToplevel(actualWindow);
++#endif
+             }
+         }
+ 
+@@ -379,6 +383,7 @@
+             if (KWindowSystem::isPlatformX11()) {
+                 args << QStringLiteral("--attach") << QString::number(actualWindow->winId());
+             } else if (KWindowSystem::isPlatformWayland()) {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+                 m_waitForXdgForeign = true;
+                 KWaylandExtras::exportToplevel(actualWindow).then(this, [this](const QString &handle) {
+                     QStringList args = m_editDialogProcess->arguments();
+@@ -390,7 +395,12 @@
+                         m_editDialogProcess->start();
+                     }
+                 });
++#else
++                Q_UNUSED(actualWindow);
++                m_waitForXdgForeign = false;
++#endif
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+                 m_waitForXdgActivation = true;
+                 auto tokenFuture = KWaylandExtras::xdgActivationToken(actualWindow, QStringLiteral("org.kde.kcolorschemeeditor"));
+                 tokenFuture.then(this, [this](const QString &token) {
+@@ -405,6 +415,9 @@
+                         m_editDialogProcess->start();
+                     }
+                 });
++#else
++                m_waitForXdgActivation = false;
++#endif
+             }
+         }
+     }
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/kcms/kfontinst/viewpart/FontViewPart.cpp plasma-workspace-6.8.4/kcms/kfontinst/viewpart/FontViewPart.cpp
+--- plasma-workspace-6.8.4/kcms/kfontinst/viewpart/FontViewPart.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/kcms/kfontinst/viewpart/FontViewPart.cpp	2026-12-25 17:12:37.725414323 +0000
+@@ -32,7 +32,9 @@
+ #include "config-fontinst.h"
+ #include <KPluginFactory>
+ #include <KStandardActions>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <KWaylandExtras>
++#endif
+ #include <KWindowSystem>
+ #include <KZip>
+ #include <QTemporaryDir>
+@@ -362,7 +364,9 @@
+         };
+ 
+         if (KWindowSystem::isPlatformWayland()) {
++        #if defined(WITH_WAYLAND) && WITH_WAYLAND
+             KWaylandExtras::exportToplevel(m_frame->window()->windowHandle()).then(this, runFontInst);
++        #endif
+         } else {
+             runFontInst(QStringLiteral("0x%1").arg((unsigned int)m_frame->window()->winId(), 0, 16));
+         }
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/kcms/style/CMakeLists.txt plasma-workspace-6.8.4/kcms/style/CMakeLists.txt
+--- plasma-workspace-6.8.4/kcms/style/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/kcms/style/CMakeLists.txt	2026-12-25 16:06:06.012232335 +0000
+@@ -21,8 +21,6 @@
+     gtkpage.h
+     previewitem.h
+     styledata.h
+-    unionstylesmodel.cpp
+-    unionstylesmodel.h
+ )
+ kcmutils_generate_module_data(kcm_style
+     MODULE_DATA_HEADER styledata.h
+@@ -51,8 +49,18 @@
+     KF6::NewStuffCore
+     KF6::XmlGui
+     KF6::ColorScheme
+-    Union::Union
+ )
+ 
+ install(FILES stylesettings.kcfg DESTINATION ${KDE_INSTALL_KCFGDIR})
+ install(FILES gtk_themes.knsrc DESTINATION ${KDE_INSTALL_KNSRCDIR})
++
++if(TARGET Union::Union)
++    target_sources(kcm_style PRIVATE
++        unionstylesmodel.cpp
++        unionstylesmodel.h
++    )
++    target_link_libraries(kcm_style PRIVATE Union::Union)
++    target_compile_definitions(kcm_style PRIVATE HAVE_UNION=1)
++else()
++    target_compile_definitions(kcm_style PRIVATE HAVE_UNION=0)
++endif()
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/kcms/style/kcmstyle.cpp plasma-workspace-6.8.4/kcms/style/kcmstyle.cpp
+--- plasma-workspace-6.8.4/kcms/style/kcmstyle.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/kcms/style/kcmstyle.cpp	2026-12-25 16:06:06.012232335 +0000
+@@ -27,8 +27,10 @@
+ #include <KTar>
+ #include <KToolBar>
+ 
++#if HAVE_UNION
+ #include <Union/PackageHandler.h>
+ #include <Union/StyleRegistry.h>
++#endif
+ 
+ #include <QDBusPendingCallWatcher>
+ #include <QDBusPendingReply>
+@@ -71,8 +73,10 @@
+     m_stylesModel = new StylesModel(this);
+     concatenateModel->addSourceModel(m_stylesModel);
+ 
++#if HAVE_UNION
+     m_unionStylesModel = new UnionStylesModel(this);
+     concatenateModel->addSourceModel(m_unionStylesModel);
++#endif
+ 
+     m_sortFilterModel->sort(0, Qt::AscendingOrder);
+ 
+@@ -111,6 +115,7 @@
+     return m_mainToolBarStyle;
+ }
+ 
++#if HAVE_UNION
+ void KCMStyle::installUnionStyle(const QUrl &url)
+ {
+     if (!url.isLocalFile()) {
+@@ -178,7 +183,9 @@
+     m_unionStylesModel->refresh();
+     showInfoMessage(i18nc("@info:status", "Successfully installed “%1”.", styleName));
+ }
++#endif
+ 
++#if HAVE_UNION
+ void KCMStyle::uninstallUnionStyles(const QStringList &styleIds)
+ {
+     auto handler = Union::StyleRegistry::instance()->packageHandler();
+@@ -243,6 +250,7 @@
+         }
+     }
+ }
++#endif
+ 
+ void KCMStyle::setMainToolBarStyle(ToolBarStyle style)
+ {
+@@ -443,10 +451,12 @@
+ 
+     m_effectsDirty = false;
+ 
++#if HAVE_UNION
+     if (!m_stylesToUninstall.isEmpty()) {
+         uninstallUnionStyles(m_stylesToUninstall);
+         m_stylesToUninstall.clear();
+     }
++#endif
+ }
+ 
+ void KCMStyle::defaults()
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/kcms/style/kcmstyle.h plasma-workspace-6.8.4/kcms/style/kcmstyle.h
+--- plasma-workspace-6.8.4/kcms/style/kcmstyle.h	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/kcms/style/kcmstyle.h	2026-12-25 16:10:04.482223286 +0000
+@@ -23,7 +23,9 @@
+ #include "gtkpage.h"
+ #include "stylesettings.h"
+ #include "stylesmodel.h"
++#if HAVE_UNION
+ #include "unionstylesmodel.h"
++#endif
+ 
+ class QQuickItem;
+ 
+@@ -60,8 +62,12 @@
+ 
+     StyleSettings *styleSettings() const;
+ 
++#if HAVE_UNION
+     Q_INVOKABLE void installUnionStyle(const QUrl &url);
++#endif
++#if HAVE_UNION
+     Q_INVOKABLE void uninstallUnionStyles(const QStringList &styleIds);
++#endif
+ 
+     ToolBarStyle mainToolBarStyle() const;
+     void setMainToolBarStyle(ToolBarStyle style);
+@@ -99,7 +105,9 @@
+     StyleData *const m_data;
+     QSortFilterProxyModel *m_sortFilterModel = nullptr;
+     StylesModel *m_stylesModel = nullptr;
++#if HAVE_UNION
+     UnionStylesModel *m_unionStylesModel = nullptr;
++#endif
+ 
+     QString m_previousStyle;
+     bool m_effectsDirty = false;
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/klipper/CMakeLists.txt plasma-workspace-6.8.4/klipper/CMakeLists.txt
+--- plasma-workspace-6.8.4/klipper/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/klipper/CMakeLists.txt	2026-12-25 14:53:44.595730270 +0000
+@@ -27,11 +27,13 @@
+ add_library(klipper SHARED ${libklipper_common_SRCS})
+ generate_export_header(klipper)
+ 
+-qt_generate_wayland_protocol_client_sources(klipper
++if(WITH_WAYLAND)
++    qt_generate_wayland_protocol_client_sources(klipper
+     PRIVATE_CODE
+     FILES
+-        "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml"
+-)
++    "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml"
++    )
++endif()
+ 
+ target_link_libraries(klipper
+     Qt::Concurrent
+@@ -53,11 +55,15 @@
+     KF6::WindowSystem
+     KF6::XmlGui
+     Plasma::PlasmaQuick
+-    Wayland::Client
+-    LayerShellQt::Interface
+     ZLIB::ZLIB
+ )
+ 
++if(WITH_WAYLAND)
++    target_link_libraries(klipper
++        Wayland::Client
++        LayerShellQt::Interface
++    )
++endif()
+ if (HAVE_X11)
+     target_link_libraries(klipper XCB::XCB XCB::AUX)
+ endif()
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/klipper/klipper.cpp plasma-workspace-6.8.4/klipper/klipper.cpp
+--- plasma-workspace-6.8.4/klipper/klipper.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/klipper/klipper.cpp	2026-12-25 15:07:20.602365994 +0000
+@@ -22,7 +22,9 @@
+ #include <KToggleAction>
+ #include <KWindowSystem>
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <PlasmaQuick/PlasmaShellWaylandIntegration>
++#endif
+ 
+ #include "configdialog.h"
+ #include "historycycler.h"
+@@ -33,7 +35,9 @@
+ #include "systemclipboard.h"
+ 
+ #include <config-X11.h>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <wayland-client-core.h>
++#endif
+ #if HAVE_X11
+ #include <xcb/xcb.h>
+ #include <xcb/xcb_aux.h>
+@@ -266,9 +270,11 @@
+     const bool ret = QObject::eventFilter(filtered, event);
+     auto menuWindow = qobject_cast<QWindow *>(filtered);
+     if (menuWindow && event->type() == QEvent::Expose && menuWindow->isVisible()) {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         auto integration = PlasmaShellWaylandIntegration::get(menuWindow);
+         integration->openUnderCursor();
+         integration->setRole(QtWayland::org_kde_plasma_surface::role_appletpopup);
++#endif
+ 
+         menuWindow->removeEventFilter(this);
+     }
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/klipper/systemclipboard.cpp plasma-workspace-6.8.4/klipper/systemclipboard.cpp
+--- plasma-workspace-6.8.4/klipper/systemclipboard.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/klipper/systemclipboard.cpp	2026-12-25 15:08:36.492363117 +0000
+@@ -32,7 +32,9 @@
+ #include "historyitem.h"
+ #include "klipper_debug.h"
+ #include "updateclipboardjob.h"
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <wayland-client-core.h>
++#endif
+ 
+ #if HAVE_X11
+ #include <X11/Xlib.h>
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/krunner/CMakeLists.txt plasma-workspace-6.8.4/krunner/CMakeLists.txt
+--- plasma-workspace-6.8.4/krunner/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/krunner/CMakeLists.txt	2026-12-25 15:02:58.539042596 +0000
+@@ -27,7 +27,6 @@
+     KF6::Crash
+     KF6::Runner
+     PW::KWorkspace
+-    LayerShellQt::Interface
+ )
+ target_compile_definitions(krunner PRIVATE -DPROJECT_VERSION="${PROJECT_VERSION}")
+ 
+@@ -52,3 +51,9 @@
+ )
+ 
+ install(FILES completions/krunner.zsh RENAME _krunner DESTINATION ${KDE_INSTALL_ZSHAUTOCOMPLETEDIR})
++
++if(WITH_WAYLAND)
++    target_link_libraries(krunner PRIVATE 
++        LayerShellQt::Interface
++    )
++endif()
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/krunner/view.cpp plasma-workspace-6.8.4/krunner/view.cpp
+--- plasma-workspace-6.8.4/krunner/view.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/krunner/view.cpp	2026-12-25 16:34:41.422167293 +0000
+@@ -26,7 +26,9 @@
+ 
+ #include <PlasmaQuick/PlasmaQuick>
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <LayerShellQt/Window>
++#endif
+ #include <algorithm>
+ #include <qnamespace.h>
+ 
+@@ -172,6 +174,7 @@
+         }
+     }
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     auto layerWindow = LayerShellQt::Window::get(this);
+     layerWindow->setAnchors(LayerShellQt::Window::AnchorTop);
+     layerWindow->setLayer(LayerShellQt::Window::LayerTop);
+@@ -183,6 +186,7 @@
+     } else {
+         layerWindow->setWantsToBeOnActiveScreen(true);
+     }
++#endif
+ }
+ 
+ void View::toggleDisplay()
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/ksecretprompter/tests/promptertest.cpp plasma-workspace-6.8.4/ksecretprompter/tests/promptertest.cpp
+--- plasma-workspace-6.8.4/ksecretprompter/tests/promptertest.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/ksecretprompter/tests/promptertest.cpp	2026-12-25 15:11:10.085690627 +0000
+@@ -14,7 +14,9 @@
+ #include <QTimer>
+ #include <QWidget>
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <KWaylandExtras>
++#endif
+ #include <KWindowSystem>
+ 
+ using namespace std::chrono_literals;
+@@ -48,9 +50,11 @@
+             });
+             break;
+         }
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         case KWindowSystem::Platform::Wayland:
+             KWaylandExtras::exportToplevel(widget->windowHandle()).then(this, createCollectionPrompt);
+             break;
++#endif
+         case KWindowSystem::Platform::Unknown:
+             qWarning() << "Unknown windowing system, cannot create prompt with valid window id";
+             QMetaObject::invokeMethod(this, [=] {
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/ksplash/ksplashqml/CMakeLists.txt plasma-workspace-6.8.4/ksplash/ksplashqml/CMakeLists.txt
+--- plasma-workspace-6.8.4/ksplash/ksplashqml/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/ksplash/ksplashqml/CMakeLists.txt	2026-12-25 15:02:58.539042596 +0000
+@@ -13,7 +13,6 @@
+     KF6::Package
+     Plasma::PlasmaQuick
+     PW::KWorkspace
+-    LayerShellQt::Interface
+    )
+ 
+ ecm_qt_declare_logging_category(ksplashqml
+@@ -27,3 +26,9 @@
+ install(FILES org.kde.KSplash.xml DESTINATION ${KDE_INSTALL_DBUSINTERFACEDIR})
+ 
+ ecm_install_configured_files(INPUT plasma-ksplash.service.in @ONLY DESTINATION  ${KDE_INSTALL_SYSTEMDUSERUNITDIR})
++
++if(WITH_WAYLAND)
++    target_link_libraries(ksplashqml PRIVATE 
++        LayerShellQt::Interface
++    )
++endif()
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/ksplash/ksplashqml/splashapp.cpp plasma-workspace-6.8.4/ksplash/ksplashqml/splashapp.cpp
+--- plasma-workspace-6.8.4/ksplash/ksplashqml/splashapp.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/ksplash/ksplashqml/splashapp.cpp	2026-12-25 16:24:11.775524496 +0000
+@@ -19,7 +19,9 @@
+ #include <KConfigGroup>
+ #include <KSharedConfig>
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <LayerShellQt/Shell>
++#endif
+ 
+ #include <PlasmaQuick/PlasmaQuick>
+ 
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/ksplash/ksplashqml/splashwindow.cpp plasma-workspace-6.8.4/ksplash/ksplashqml/splashwindow.cpp
+--- plasma-workspace-6.8.4/ksplash/ksplashqml/splashwindow.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/ksplash/ksplashqml/splashwindow.cpp	2026-12-25 16:24:11.775524496 +0000
+@@ -18,7 +18,9 @@
+ #include <QSurfaceFormat>
+ #include <QTimer>
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <LayerShellQt/Window>
++#endif
+ 
+ #include <KPackage/Package>
+ #include <KPackage/PackageLoader>
+@@ -32,13 +34,15 @@
+     , m_window(window)
+     , m_theme(theme)
+ {
+-    if (auto layerShellWindow = LayerShellQt::Window::get(this)) {
++    #if defined(WITH_WAYLAND) && WITH_WAYLAND
++if (auto layerShellWindow = LayerShellQt::Window::get(this)) {
+         layerShellWindow->setScope(QStringLiteral("splash"));
+         layerShellWindow->setLayer(LayerShellQt::Window::LayerOverlay);
+         layerShellWindow->setExclusiveZone(-1);
+         layerShellWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityExclusive);
+         layerShellWindow->setScreen(screen);
+     }
++#endif
+ 
+     setCursor(Qt::BlankCursor);
+     setScreen(screen);
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/libkworkspace/CMakeLists.txt plasma-workspace-6.8.4/libkworkspace/CMakeLists.txt
+--- plasma-workspace-6.8.4/libkworkspace/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/libkworkspace/CMakeLists.txt	2026-12-25 14:29:57.119117721 +0000
+@@ -47,7 +47,6 @@
+         Qt::Qml
+     PRIVATE
+         Qt::DBus
+-        Qt::WaylandClient
+         KF6::I18n
+         KF6::WindowSystem
+         KF6::Service
+@@ -73,11 +72,13 @@
+     EXPORT PLASMAWORKSPACE
+ )
+ 
+-qt6_generate_wayland_protocol_client_sources(kworkspace
++if(WITH_WAYLAND)
++    qt6_generate_wayland_protocol_client_sources(kworkspace
+     PRIVATE_CODE
+     FILES
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-order-v1.xml
+-)
++    ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-order-v1.xml
++    )
++endif()
+ 
+ install(TARGETS kworkspace EXPORT libkworkspaceLibraryTargets ${KDE_INSTALL_TARGETS_DEFAULT_ARGS} )
+ 
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/libkworkspace/outputorderwatcher.cpp plasma-workspace-6.8.4/libkworkspace/outputorderwatcher.cpp
+--- plasma-workspace-6.8.4/libkworkspace/outputorderwatcher.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/libkworkspace/outputorderwatcher.cpp	2026-12-25 15:23:34.208995747 +0000
+@@ -11,10 +11,13 @@
+ 
+ #include <QGuiApplication>
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include "qwayland-kde-output-order-v1.h"
+ #include <QtWaylandClient/QWaylandClientExtension>
+ #include <QtWaylandClient/QtWaylandClientVersion>
++#endif
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ class OutputOrderWatcherPrivate : public QWaylandClientExtensionTemplate<OutputOrderWatcherPrivate, &QtWayland::kde_output_order_v1::destroy>,
+                                   public QtWayland::kde_output_order_v1
+ {
+@@ -57,6 +60,14 @@
+     OutputOrderWatcher *q;
+ };
+ 
++#else
++struct OutputOrderWatcherPrivate
++{
++    explicit OutputOrderWatcherPrivate(OutputOrderWatcher *) {}
++    QStringList m_outputOrder;
++};
++#endif
++
+ OutputOrderWatcher::OutputOrderWatcher(QObject *parent)
+     : QObject(parent)
+     , d(new OutputOrderWatcherPrivate(this))
+@@ -69,7 +80,11 @@
+ 
+ QStringList OutputOrderWatcher::outputOrder() const
+ {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     return d->m_outputOrder;
++#else
++    return {};
++#endif
+ }
+ 
+ #include "outputorderwatcher.moc"
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/libnotificationmanager/abstractnotificationsmodel.cpp plasma-workspace-6.8.4/libnotificationmanager/abstractnotificationsmodel.cpp
+--- plasma-workspace-6.8.4/libnotificationmanager/abstractnotificationsmodel.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/libnotificationmanager/abstractnotificationsmodel.cpp	2026-12-25 18:39:56.298549032 +0000
+@@ -20,7 +20,9 @@
+ #include <KIO/CommandLauncherJob>
+ #include <KLocalizedString>
+ #include <KShell>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <KWaylandExtras>
++#endif
+ #include <KWindowSystem>
+ 
+ #include <algorithm>
+@@ -601,11 +603,13 @@
+         job->start();
+     };
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     if (KWindowSystem::isPlatformWayland()) {
+         KWaylandExtras::xdgActivationToken(window(), systemSettings).then(job, startWithToken);
+-    } else {
+-        startWithToken({});
++        return;
+     }
++#endif
++    startWithToken({});
+ }
+ 
+ #include "moc_abstractnotificationsmodel.cpp"
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/libnotificationmanager/portal_p.cpp plasma-workspace-6.8.4/libnotificationmanager/portal_p.cpp
+--- plasma-workspace-6.8.4/libnotificationmanager/portal_p.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/libnotificationmanager/portal_p.cpp	2026-12-25 18:12:53.695277219 +0000
+@@ -18,7 +18,9 @@
+ #include <QDBusConnection>
+ 
+ #include <KStartupInfo>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <KWaylandExtras>
++#endif
+ #include <KWindowSystem>
+ 
+ using namespace Qt::StringLiterals;
+@@ -82,7 +84,7 @@
+     m_idMap.remove(notificationId);
+ }
+ 
+-void Portal::invokeAction(uint notificationId, const QString &actionId, const QVariant &target, const QString &response, QWindow *window)
++void Portal::invokeAction(uint notificationId, const QString &actionId, const QVariant &target, const QString &response, QWindow * /*window*/)
+ {
+     const auto idPair = m_idMap.value(notificationId);
+ 
+@@ -129,6 +131,7 @@
+         }
+     };
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     if (KWindowSystem::isPlatformWayland()) {
+         KWaylandExtras::xdgActivationToken(window, appId).then(this, [activateWithPlatformData](const QString &token) {
+             activateWithPlatformData({
+@@ -142,6 +145,7 @@
+             {u"desktop-startup-id"_s, QString::fromUtf8(startupId.id())},
+         });
+     }
++    #endif
+ }
+ 
+ void Portal::AddNotification(const QString &appId, const QString &portalNotificationId, const QVariantMap &props)
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/libnotificationmanager/server.cpp plasma-workspace-6.8.4/libnotificationmanager/server.cpp
+--- plasma-workspace-6.8.4/libnotificationmanager/server.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/libnotificationmanager/server.cpp	2026-12-25 17:40:49.678683500 +0000
+@@ -14,7 +14,9 @@
+ #include "debug.h"
+ 
+ #include <KStartupInfo>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <KWaylandExtras>
++#endif
+ #include <KWindowSystem>
+ #include <QDebug>
+ 
+@@ -70,12 +72,13 @@
+     Q_EMIT d->NotificationClosed(notificationId, static_cast<uint>(reason)); // tell on DBus
+ }
+ 
+-void Server::invokeAction(uint notificationId,
+-                          const QString &actionName,
+-                          const QString &xdgActivationAppId,
+-                          Notifications::InvokeBehavior behavior,
+-                          QWindow *window)
++void Server::invokeAction(uint /*notificationId*/,
++                          const QString & /*actionName*/,
++                          const QString & /*xdgActivationAppId*/,
++                          Notifications::InvokeBehavior /*behavior*/,
++                          QWindow * /*window*/)
+ {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     if (KWindowSystem::isPlatformWayland()) {
+         auto tokenFuture = KWaylandExtras::xdgActivationToken(window, xdgActivationAppId);
+         tokenFuture.then(this, [this, actionName, notificationId, behavior](const QString &token) {
+@@ -96,6 +99,7 @@
+             Q_EMIT d->CloseNotification(notificationId);
+         }
+     }
++    #endif
+ }
+ 
+ void Server::reply(const QString &dbusService, uint notificationId, const QString &text, Notifications::InvokeBehavior behavior)
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/libtaskmanager/CMakeLists.txt plasma-workspace-6.8.4/libtaskmanager/CMakeLists.txt
+--- plasma-workspace-6.8.4/libtaskmanager/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/libtaskmanager/CMakeLists.txt	2026-12-25 17:12:37.725414323 +0000
+@@ -24,6 +24,13 @@
+     screencastingrequest.cpp screencastingrequest.h
+ )
+ 
++if(NOT WITH_WAYLAND)
++    list(REMOVE_ITEM taskmanager_LIB_SRCS waylandstartuptasksmodel.cpp)
++    list(REMOVE_ITEM taskmanager_LIB_SRCS screencasting.cpp screencasting.h)
++    list(REMOVE_ITEM taskmanager_LIB_SRCS screencastingrequest.cpp screencastingrequest.h)
++    list(REMOVE_ITEM taskmanager_LIB_SRCS waylandtasksmodel.cpp)
++endif()
++
+ add_library(taskmanager ${taskmanager_LIB_SRCS})
+ add_library(PW::LibTaskManager ALIAS taskmanager)
+ 
+@@ -35,12 +42,14 @@
+ )
+ 
+ 
++if(WITH_WAYLAND)
+ qt6_generate_wayland_protocol_client_sources(taskmanager
+     PRIVATE_CODE
+     FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/org-kde-plasma-virtual-desktop.xml
+     FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-window-management.xml
+     FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/zkde-screencast-unstable-v1.xml
+ )
++endif()
+ 
+ generate_export_header(taskmanager)
+ 
+@@ -60,7 +69,7 @@
+         Qt::Concurrent
+         Qt::DBus
+         Qt::GuiPrivate
+-        Qt::WaylandClient
++        $<$<BOOL:${WITH_WAYLAND}>:Qt::WaylandClient>
+         Plasma::Activities
+         KF6::ConfigCore
+         KF6::I18n
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/libtaskmanager/startuptasksmodel.cpp plasma-workspace-6.8.4/libtaskmanager/startuptasksmodel.cpp
+--- plasma-workspace-6.8.4/libtaskmanager/startuptasksmodel.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/libtaskmanager/startuptasksmodel.cpp	2026-12-25 16:56:43.028783848 +0000
+@@ -9,7 +9,9 @@
+ 
+ #include <config-X11.h>
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include "waylandstartuptasksmodel.h"
++#endif
+ 
+ #include <KWindowSystem>
+ 
+@@ -51,7 +53,9 @@
+ void StartupTasksModel::Private::initSourceTasksModel()
+ {
+     if (!sourceTasksModel) {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         sourceTasksModel = new WaylandStartupTasksModel();
++#endif
+     }
+ 
+     q->setSourceModel(sourceTasksModel);
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/libtaskmanager/virtualdesktopinfo.cpp plasma-workspace-6.8.4/libtaskmanager/virtualdesktopinfo.cpp
+--- plasma-workspace-6.8.4/libtaskmanager/virtualdesktopinfo.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/libtaskmanager/virtualdesktopinfo.cpp	2026-12-25 17:08:11.478757744 +0000
+@@ -10,7 +10,9 @@
+ #include <KWindowSystem>
+ #include <KX11Extras>
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <qwayland-org-kde-plasma-virtual-desktop.h>
++#endif
+ 
+ #include <QDBusConnection>
+ #include <QDBusMessage>
+@@ -18,7 +20,9 @@
+ #include <QDBusPendingReply>
+ #include <QGuiApplication>
+ #include <QScreen>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <QWaylandClientExtension>
++#endif
+ #include <algorithm>
+ 
+ namespace X11Info
+@@ -114,6 +118,7 @@
+     Q_EMIT navigationWrappingAroundChanged();
+ }
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ class PlasmaVirtualDesktop : public QObject, public QtWayland::org_kde_plasma_virtual_desktop
+ {
+     Q_OBJECT
+@@ -462,6 +467,7 @@
+ 
+     virtualDesktopManagement->request_remove_virtual_desktop(virtualDesktops.at(position)->id);
+ }
++#endif
+ 
+ VirtualDesktopInfo::Private *VirtualDesktopInfo::d = nullptr;
+ 
+@@ -469,11 +475,14 @@
+     : QObject(parent)
+ {
+     if (!d) {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         d = new VirtualDesktopInfo::WaylandPrivate;
++#endif
+     } else {
+         ++d->refCount;
+     }
+ 
++    if (d) {
+     connect(d, &VirtualDesktopInfo::Private::currentDesktopChanged, this, &VirtualDesktopInfo::currentDesktopChanged);
+     connect(d, &VirtualDesktopInfo::Private::currentDesktopForScreenChanged, this, &VirtualDesktopInfo::currentDesktopForScreenChanged);
+     connect(d, &VirtualDesktopInfo::Private::numberOfDesktopsChanged, this, &VirtualDesktopInfo::numberOfDesktopsChanged);
+@@ -481,10 +490,15 @@
+     connect(d, &VirtualDesktopInfo::Private::desktopNamesChanged, this, &VirtualDesktopInfo::desktopNamesChanged);
+     connect(d, &VirtualDesktopInfo::Private::desktopPositionsChanged, this, &VirtualDesktopInfo::desktopPositionsChanged);
+     connect(d, &VirtualDesktopInfo::Private::desktopLayoutRowsChanged, this, &VirtualDesktopInfo::desktopLayoutRowsChanged);
++    }
+ }
+ 
+ VirtualDesktopInfo::~VirtualDesktopInfo()
+ {
++    if (!d) {
++        return;
++    }
++
+     --d->refCount;
+ 
+     if (!d->refCount) {
+@@ -494,11 +508,17 @@
+ 
+ QVariant VirtualDesktopInfo::currentDesktop() const
+ {
++    if (!d) {
++        return {};
++    }
+     return d->currentDesktop();
+ }
+ 
+ QVariant VirtualDesktopInfo::currentDesktopByScreenName(const QString &screenName) const
+ {
++    if (!d) {
++        return {};
++    }
+     return d->currentDesktopByScreenName(screenName);
+ }
+ 
+@@ -516,16 +536,25 @@
+ 
+ int VirtualDesktopInfo::numberOfDesktops() const
+ {
++    if (!d) {
++        return 0;
++    }
+     return d->numberOfDesktops();
+ }
+ 
+ QVariantList VirtualDesktopInfo::desktopIds() const
+ {
++    if (!d) {
++        return {};
++    }
+     return d->desktopIds();
+ }
+ 
+ QStringList VirtualDesktopInfo::desktopNames() const
+ {
++    if (!d) {
++        return {};
++    }
+     return d->desktopNames();
+ }
+ 
+@@ -541,11 +570,17 @@
+ 
+ void VirtualDesktopInfo::requestActivate(const QVariant &desktop)
+ {
++    if (!d) {
++        return;
++    }
+     d->requestActivate(desktop);
+ }
+ 
+ void VirtualDesktopInfo::requestActivateOnScreen(const QVariant &desktop, const QString &screenName)
+ {
++    if (!d) {
++        return;
++    }
+     d->requestActivateOnScreen(desktop, screenName);
+ }
+ 
+@@ -561,6 +596,9 @@
+ 
+ bool VirtualDesktopInfo::navigationWrappingAround() const
+ {
++    if (!d) {
++        return false;
++    }
+     return d->navigationWrappingAround;
+ }
+ 
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/libtaskmanager/windowtasksmodel.cpp plasma-workspace-6.8.4/libtaskmanager/windowtasksmodel.cpp
+--- plasma-workspace-6.8.4/libtaskmanager/windowtasksmodel.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/libtaskmanager/windowtasksmodel.cpp	2026-12-25 17:14:06.118744299 +0000
+@@ -5,10 +5,13 @@
+ */
+ 
+ #include "windowtasksmodel.h"
++#include "abstracttasksmodel.h"
+ 
+ #include <config-X11.h>
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include "waylandtasksmodel.h"
++#endif
+ 
+ #include <KWindowSystem>
+ 
+@@ -50,7 +53,9 @@
+ void WindowTasksModel::Private::initSourceTasksModel()
+ {
+     if (!sourceTasksModel) {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         sourceTasksModel = new WaylandTasksModel();
++#endif
+     }
+ 
+     q->setSourceModel(sourceTasksModel);
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/logout-greeter/CMakeLists.txt plasma-workspace-6.8.4/logout-greeter/CMakeLists.txt
+--- plasma-workspace-6.8.4/logout-greeter/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/logout-greeter/CMakeLists.txt	2026-12-25 15:02:58.539042596 +0000
+@@ -22,7 +22,6 @@
+     KF6::WindowSystem
+     KF6::ConfigCore
+     X11::X11
+-    LayerShellQt::Interface
+ )
+ 
+ if(PACKAGEKIT_OFFLINE_UPDATES)
+@@ -36,3 +35,9 @@
+ if(BUILD_TESTING)
+   add_subdirectory(tests)
+ endif()
++
++if(WITH_WAYLAND)
++    target_link_libraries(ksmserver-logout-greeter PRIVATE 
++        LayerShellQt::Interface
++    )
++endif()
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/logout-greeter/shutdowndlg.cpp plasma-workspace-6.8.4/logout-greeter/shutdowndlg.cpp
+--- plasma-workspace-6.8.4/logout-greeter/shutdowndlg.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/logout-greeter/shutdowndlg.cpp	2026-12-25 16:24:11.775524496 +0000
+@@ -32,7 +32,9 @@
+ #include <KUser>
+ #include <KWindowEffects>
+ #include <KWindowSystem>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <LayerShellQt/Window>
++#endif
+ 
+ #include <Plasma/Plasma>
+ 
+@@ -73,7 +75,8 @@
+     setColor(QColor(Qt::transparent));
+     setScreen(screen);
+ 
+-    if (KWindowSystem::isPlatformWayland() && !m_windowed) {
++    #if defined(WITH_WAYLAND) && WITH_WAYLAND
++if (KWindowSystem::isPlatformWayland() && !m_windowed) {
+         if (auto w = LayerShellQt::Window::get(this)) {
+             w->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityExclusive);
+             w->setExclusiveZone(-1);
+@@ -81,6 +84,7 @@
+             w->setScreen(screen);
+         }
+     }
++#endif
+ 
+     setResizeMode(QQuickView::SizeRootObjectToView);
+ 
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/shell/CMakeLists.txt plasma-workspace-6.8.4/shell/CMakeLists.txt
+--- plasma-workspace-6.8.4/shell/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/shell/CMakeLists.txt	2026-12-25 14:49:57.469072211 +0000
+@@ -82,6 +82,9 @@
+     qml/OsdItem.qml
+ )
+ ecm_finalize_qml_module(plasmashell_osd)
++if(WITH_WAYLAND)
++    target_link_libraries(plasmashell_osd PRIVATE Wayland::Client)
++endif()
+ 
+ target_sources(plasmashell_osd PRIVATE
+     osdwindow.cpp
+@@ -90,20 +93,23 @@
+ 
+ target_link_libraries(plasmashell_osd PRIVATE
+     Plasma::PlasmaQuick
+-    Wayland::Client
+ )
+ 
+-qt6_generate_wayland_protocol_client_sources(plasmashell
++if(WITH_WAYLAND)
++    qt6_generate_wayland_protocol_client_sources(plasmashell
+     PRIVATE_CODE
+     FILES
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-screen-edge-v1.xml
+-)
++    ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-screen-edge-v1.xml
++    )
++endif()
+ 
+-qt6_generate_wayland_protocol_client_sources(plasmashell_osd
++if(WITH_WAYLAND)
++    qt6_generate_wayland_protocol_client_sources(plasmashell_osd
+     ${private_code_option}
+     FILES
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml
+-)
++    ${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml
++    )
++endif()
+ 
+ target_sources(plasmashell PRIVATE ${plasma_shell_SRCS})
+ 
+@@ -127,19 +133,23 @@
+  KF6::WidgetsAddons
+  KF6::WindowSystem
+  KF6::XmlGui
+- LayerShellQt::Interface
+  Plasma::Activities
+- Plasma::KWaylandClient
+  Plasma::Plasma
+  Plasma::PlasmaQuick
+  PW::KWorkspace
+  Qt::GuiPrivate # qpa/qplatformwindow_p.h
+  Qt::Quick
+  Qt::DBus
+- Qt::WaylandClient
+- Wayland::Client
+ )
+ target_link_libraries(plasmashell PRIVATE KF6::ConfigQml)
++if(WITH_WAYLAND)
++    target_link_libraries(plasmashell PRIVATE
++        LayerShellQt::Interface
++        Plasma::KWaylandClient
++        Qt::WaylandClient
++        Wayland::Client
++    )
++endif()
+ if (TARGET KF6::UserFeedbackCore)
+     target_link_libraries(plasmashell PRIVATE KF6::UserFeedbackCore)
+     target_compile_definitions(plasmashell PRIVATE -DWITH_KUSERFEEDBACKCORE)
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/shell/autohidescreenedge.cpp plasma-workspace-6.8.4/shell/autohidescreenedge.cpp
+--- plasma-workspace-6.8.4/shell/autohidescreenedge.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/shell/autohidescreenedge.cpp	2026-12-25 16:50:55.005463710 +0000
+@@ -10,16 +10,23 @@
+ #include "debug.h"
+ #include "panelview.h"
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include "qwayland-kde-screen-edge-v1.h"
++#endif
+ 
+ #include <KWindowSystem>
+ 
+ #include <QDebug>
+ #include <QWindow>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <QtWaylandClient/QWaylandClientExtension>
++#endif
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <QtWaylandClient/QtWaylandClientVersion>
++#endif
+ #include <qpa/qplatformwindow_p.h>
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ class WaylandScreenEdgeManagerV1 : public QWaylandClientExtensionTemplate<WaylandScreenEdgeManagerV1>, public QtWayland::kde_screen_edge_manager_v1
+ {
+     Q_OBJECT
+@@ -169,6 +176,15 @@
+ {
+     m_edge.reset();
+ }
++#else
++class NoopAutoHideScreenEdge : public AutoHideScreenEdge
++{
++public:
++    explicit NoopAutoHideScreenEdge(PanelView *view) : AutoHideScreenEdge(view) {}
++    void activate() override {}
++    void deactivate() override {}
++};
++#endif
+ 
+ AutoHideScreenEdge::AutoHideScreenEdge(PanelView *view)
+     : QObject(view)
+@@ -178,7 +194,11 @@
+ 
+ AutoHideScreenEdge *AutoHideScreenEdge::create(PanelView *view)
+ {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     return new WaylandAutoHideScreenEdge(view);
++#else
++    return new NoopAutoHideScreenEdge(view);
++#endif
+ }
+ 
+ #include "autohidescreenedge.moc"
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/shell/autotests/CMakeLists.txt plasma-workspace-6.8.4/shell/autotests/CMakeLists.txt
+--- plasma-workspace-6.8.4/shell/autotests/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/shell/autotests/CMakeLists.txt	2026-12-25 16:44:27.898811720 +0000
+@@ -38,11 +38,9 @@
+                target_link_libraries(${_testname}
+                             Qt::Test
+                             Qt::Gui
+-                            Qt::WaylandClient
+                             Plasma::Activities
+                             KF6::ConfigCore
+                             KF6::Service
+-                            Plasma::KWaylandClient
+                             KF6::WindowSystem
+                             KF6::Package
+                             Plasma::Plasma
+@@ -54,10 +52,7 @@
+                             KF6::GlobalAccel
+                             Qt::Quick
+                             Qt::DBus
+-                            Wayland::Client
+-                            Wayland::Server
+                             PW::KWorkspace
+-                            LayerShellQt::Interface
+                             SharedClientTest
+                                      )
+                target_link_libraries(${_testname} KF6::ConfigQml)
+@@ -73,10 +68,20 @@
+        ENDFOREACH(_testname)
+ ENDMACRO(PLASMASHELL_UNIT_TESTS)
+ 
+-PLASMASHELL_UNIT_TESTS(
+-    screenpooltest
+-    shelltest
+-)
++if(WITH_WAYLAND)
++    PLASMASHELL_UNIT_TESTS(
++        screenpooltest
++        shelltest
++    )
+ 
+-kde_target_enable_exceptions(shelltest PRIVATE)
+-target_compile_definitions(shelltest PRIVATE QTEST_THROW_ON_FAIL)
++    kde_target_enable_exceptions(shelltest PRIVATE)
++    target_compile_definitions(shelltest PRIVATE QTEST_THROW_ON_FAIL)
++
++    target_link_libraries(shelltest PRIVATE
++        Qt::WaylandClient
++        Plasma::KWaylandClient
++        Wayland::Client
++        Wayland::Server
++        LayerShellQt::Interface
++    )
++endif()
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/shell/autotests/mockserver/CMakeLists.txt plasma-workspace-6.8.4/shell/autotests/mockserver/CMakeLists.txt
+--- plasma-workspace-6.8.4/shell/autotests/mockserver/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/shell/autotests/mockserver/CMakeLists.txt	2026-12-25 14:51:24.842402230 +0000
+@@ -1,52 +1,54 @@
+-project(waylandmockservertest)
++if(WITH_WAYLAND)
++    project(waylandmockservertest)
+ 
+-find_package(WaylandProtocols 1.24)
+-set_package_properties(WaylandProtocols PROPERTIES TYPE REQUIRED)
+-find_package(Threads)
+-
+-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -D_GLIBCXX_USE_NANOSLEEP" )
+-
+-set(SharedClientTest_LIB_SRCS
+-    corecompositor.cpp corecompositor.h
+-    coreprotocol.cpp coreprotocol.h
+-    datadevice.cpp datadevice.h
+-    mockcompositor.cpp mockcompositor.h
+-    xdgoutputv1.cpp xdgoutputv1.h
+-    xdgshell.cpp xdgshell.h
+-    outputorder.cpp outputorder.h
+-    layershell.cpp layershell.h
+-)
+-
+-add_library(SharedClientTest OBJECT)
+-
+-qt6_generate_wayland_protocol_client_sources(SharedClientTest
+-    PRIVATE_CODE
+-    FILES
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-primary-output-v1.xml
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-order-v1.xml
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-screen-edge-v1.xml
+-)
+-qt6_generate_wayland_protocol_server_sources(SharedClientTest
+-    PRIVATE_CODE
+-    FILES
+-        ${Wayland_DATADIR}/wayland.xml
+-        ${WaylandProtocols_DATADIR}/unstable/xdg-output/xdg-output-unstable-v1.xml
+-        ${WaylandProtocols_DATADIR}/stable/xdg-shell/xdg-shell.xml
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-primary-output-v1.xml
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-order-v1.xml
+-        ${CMAKE_CURRENT_SOURCE_DIR}/wlr-layer-shell-unstable-v1.xml
+-)
+-
+-
+-target_sources(SharedClientTest PRIVATE ${SharedClientTest_LIB_SRCS})
+-
+-target_link_libraries(SharedClientTest
+-    PUBLIC
+-        Qt::Test
+-        Qt::Gui
+-        Qt::WaylandClientPrivate
+-        Wayland::Server
+-        Threads::Threads
+-)
++    find_package(WaylandProtocols 1.24)
++    set_package_properties(WaylandProtocols PROPERTIES TYPE REQUIRED)
++    find_package(Threads)
++
++    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -D_GLIBCXX_USE_NANOSLEEP" )
++
++    set(SharedClientTest_LIB_SRCS
++        corecompositor.cpp corecompositor.h
++        coreprotocol.cpp coreprotocol.h
++        datadevice.cpp datadevice.h
++        mockcompositor.cpp mockcompositor.h
++        xdgoutputv1.cpp xdgoutputv1.h
++        xdgshell.cpp xdgshell.h
++        outputorder.cpp outputorder.h
++        layershell.cpp layershell.h
++    )
++
++    add_library(SharedClientTest OBJECT)
++
++    qt6_generate_wayland_protocol_client_sources(SharedClientTest
++        PRIVATE_CODE
++        FILES
++            ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-primary-output-v1.xml
++            ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-order-v1.xml
++            ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-screen-edge-v1.xml
++    )
++    qt6_generate_wayland_protocol_server_sources(SharedClientTest
++        PRIVATE_CODE
++        FILES
++            ${Wayland_DATADIR}/wayland.xml
++            ${WaylandProtocols_DATADIR}/unstable/xdg-output/xdg-output-unstable-v1.xml
++            ${WaylandProtocols_DATADIR}/stable/xdg-shell/xdg-shell.xml
++            ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-primary-output-v1.xml
++            ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-order-v1.xml
++            ${CMAKE_CURRENT_SOURCE_DIR}/wlr-layer-shell-unstable-v1.xml
++    )
++
++
++    target_sources(SharedClientTest PRIVATE ${SharedClientTest_LIB_SRCS})
++
++    target_link_libraries(SharedClientTest
++        PUBLIC
++            Qt::Test
++            Qt::Gui
++            Qt::WaylandClientPrivate
++            Wayland::Server
++            Threads::Threads
++    )
+ 
+-target_include_directories(SharedClientTest PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
++    target_include_directories(SharedClientTest PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
++endif()
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/shell/desktopview.cpp plasma-workspace-6.8.4/shell/desktopview.cpp
+--- plasma-workspace-6.8.4/shell/desktopview.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/shell/desktopview.cpp	2026-12-25 17:09:24.632088317 +0000
+@@ -23,14 +23,18 @@
+ 
+ #include <KAuthorized>
+ #include <KStartupInfo>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <KWaylandExtras>
++#endif
+ #include <klocalizedstring.h>
+ #include <kwindowsystem.h>
+ #include <plasmaactivities/controller.h>
+ 
+ #include <KPackage/Package>
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <LayerShellQt/Window>
++#endif
+ 
+ using namespace Qt::StringLiterals;
+ 
+@@ -43,13 +47,25 @@
+     setColor(Qt::black);
+     setFlags(Qt::Window | Qt::FramelessWindowHint);
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     m_layerWindow = LayerShellQt::Window::get(this);
+     m_layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     m_layerWindow->setExclusiveZone(-1);
++#endif
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     m_layerWindow->setLayer(LayerShellQt::Window::LayerBackground);
++#endif
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     m_layerWindow->setScope(QStringLiteral("desktop"));
++#endif
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     m_layerWindow->setCloseOnDismissed(false);
++#endif
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     m_layerWindow->setActivateOnShow(false);
++#endif
++#endif
+ 
+     if (targetScreen) {
+         setScreenToFollow(targetScreen);
+@@ -109,7 +125,9 @@
+         disconnect(m_screenToFollow.data(), &QScreen::geometryChanged, this, &DesktopView::screenGeometryChanged);
+     }
+     m_screenToFollow = screen;
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     m_layerWindow->setScreen(screen);
++#endif
+ 
+     setScreen(screen);
+     connect(m_screenToFollow.data(), &QScreen::geometryChanged, this, &DesktopView::screenGeometryChanged);
+@@ -387,6 +405,7 @@
+         if (!KAuthorized::authorize(QStringLiteral("run_command"))) {
+             return false;
+         }
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         if (KWindowSystem::isPlatformWayland()) {
+             if (!m_krunnerFuture.isCanceled()) {
+                 m_krunnerFuture.cancel();
+@@ -408,7 +427,9 @@
+                 });
+                 QDBusConnection::sessionBus().asyncCall(message);
+             });
+-        } else {
++        } else
++#endif
++        {
+             auto message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.krunner"),
+                                                           QStringLiteral("/org/kde/krunner"),
+                                                           QStringLiteral("org.freedesktop.Application"),
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/shell/desktopview.h plasma-workspace-6.8.4/shell/desktopview.h
+--- plasma-workspace-6.8.4/shell/desktopview.h	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/shell/desktopview.h	2026-12-25 17:09:24.632088317 +0000
+@@ -16,10 +16,12 @@
+ #include "config-workspace.h"
+ #include "panelview.h"
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ namespace LayerShellQt
+ {
+ class Window;
+ }
++#endif
+ 
+ class DesktopView : public PlasmaQuick::ContainmentView
+ {
+@@ -123,7 +125,9 @@
+     std::optional<QColor> m_accentColor;
+     QPointer<PlasmaQuick::ConfigView> m_configView;
+     QPointer<QScreen> m_screenToFollow;
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     LayerShellQt::Window *m_layerWindow = nullptr;
++#endif
+     QString m_krunnerText;
+     QFuture<QString> m_krunnerFuture;
+ 
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/shell/panelconfigview.cpp plasma-workspace-6.8.4/shell/panelconfigview.cpp
+--- plasma-workspace-6.8.4/shell/panelconfigview.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/shell/panelconfigview.cpp	2026-12-25 17:15:52.962073582 +0000
+@@ -9,7 +9,9 @@
+ #include "panelshadows_p.h"
+ #include "shellcorona.h"
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <LayerShellQt/Window>
++#endif
+ 
+ #include <QAction>
+ #include <QDebug>
+@@ -30,8 +32,12 @@
+ #include <PlasmaQuick/Dialog>
+ #include <PlasmaQuick/PlasmaQuick>
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <KWayland/Client/plasmashell.h>
++#endif
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <KWayland/Client/surface.h>
++#endif
+ 
+ #include <chrono>
+ 
+@@ -44,12 +50,14 @@
+     , m_panelView(panelView)
+     , m_mainConfigView(mainConfigView)
+ {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     m_layerWindow = LayerShellQt::Window::get(this);
+     m_layerWindow->setLayer(LayerShellQt::Window::LayerTop);
+     m_layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
+     m_layerWindow->setScope(QStringLiteral("dock"));
+     m_layerWindow->setCloseOnDismissed(false);
+     m_layerWindow->setScreen(m_panelView->screen());
++#endif
+ 
+     setScreen(m_panelView->screen());
+ 
+@@ -87,6 +95,7 @@
+         setBorders(Qt::TopEdge);
+     }
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     switch (m_containment->location()) {
+     case Plasma::Types::LeftEdge:
+     case Plasma::Types::RightEdge:
+@@ -144,6 +153,7 @@
+ 
+     // m_layerWindow->setMargins(margins);
+     m_layerWindow->setAnchors(anchors);
++#endif
+ 
+     requestUpdate();
+ }
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/shell/panelconfigview.h plasma-workspace-6.8.4/shell/panelconfigview.h
+--- plasma-workspace-6.8.4/shell/panelconfigview.h	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/shell/panelconfigview.h	2026-12-25 17:09:24.628754984 +0000
+@@ -45,7 +45,9 @@
+     Plasma::Containment *const m_containment;
+     PanelView *const m_panelView;
+     PanelConfigView *const m_mainConfigView;
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     LayerShellQt::Window *m_layerWindow = nullptr;
++#endif
+ };
+ 
+ class PanelConfigView : public PlasmaQuick::PopupPlasmaWindow
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/shell/panelview.cpp plasma-workspace-6.8.4/shell/panelview.cpp
+--- plasma-workspace-6.8.4/shell/panelview.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/shell/panelview.cpp	2026-12-25 17:40:49.678683500 +0000
+@@ -34,7 +34,11 @@
+ #include <Plasma/Containment>
+ #include <PlasmaQuick/AppletQuickItem>
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <LayerShellQt/Window>
++#endif
++#endif
+ 
+ using namespace std::chrono_literals;
+ using namespace Qt::StringLiterals;
+@@ -60,11 +64,13 @@
+     , m_lengthMode(FillAvailable)
+     , m_backgroundHints(Plasma::Types::StandardBackground)
+ {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     m_layerWindow = LayerShellQt::Window::get(this);
+     m_layerWindow->setLayer(LayerShellQt::Window::LayerTop);
+     m_layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
+     m_layerWindow->setScope(QStringLiteral("dock"));
+     m_layerWindow->setCloseOnDismissed(false);
++#endif
+ 
+     if (targetScreen) {
+         setPosition(targetScreen->geometry().center());
+@@ -548,38 +554,59 @@
+ 
+ void PanelView::updateLayerWindow()
+ {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     if (!m_layerWindow) {
+         return;
+     }
++#endif
+ 
+     QMargins margins;
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     LayerShellQt::Window::Anchors anchors;
+     LayerShellQt::Window::Anchor edge;
+ 
+     switch (containment()->location()) {
+     case Plasma::Types::TopEdge:
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         anchors.setFlag(LayerShellQt::Window::AnchorTop);
++#endif
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         edge = LayerShellQt::Window::AnchorTop;
++#endif
+         break;
+     case Plasma::Types::LeftEdge:
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         anchors.setFlag(LayerShellQt::Window::AnchorLeft);
++#endif
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         edge = LayerShellQt::Window::AnchorLeft;
++#endif
+         break;
+     case Plasma::Types::RightEdge:
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         anchors.setFlag(LayerShellQt::Window::AnchorRight);
++#endif
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         edge = LayerShellQt::Window::AnchorRight;
++#endif
+         break;
+     case Plasma::Types::BottomEdge:
+     default:
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         anchors.setFlag(LayerShellQt::Window::AnchorBottom);
++#endif
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         edge = LayerShellQt::Window::AnchorBottom;
++#endif
+         break;
+     }
+ 
+     if (formFactor() == Plasma::Types::Horizontal) {
+         switch (m_alignment) {
+         case Qt::AlignLeft:
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+             anchors.setFlag(LayerShellQt::Window::AnchorLeft);
++#endif
+             if (m_lengthMode == PanelView::LengthMode::Custom) {
+                 margins.setLeft(margins.left() + m_offset);
+             }
+@@ -587,20 +614,28 @@
+         case Qt::AlignCenter:
+             break;
+         case Qt::AlignRight:
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+             anchors.setFlag(LayerShellQt::Window::AnchorRight);
++#endif
+             if (m_lengthMode == PanelView::LengthMode::Custom) {
+                 margins.setRight(margins.right() + m_offset);
+             }
+             break;
+         }
+         if (m_lengthMode == PanelView::LengthMode::FillAvailable) {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+             anchors.setFlag(LayerShellQt::Window::AnchorLeft);
++#endif
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+             anchors.setFlag(LayerShellQt::Window::AnchorRight);
++#endif
+         }
+     } else {
+         switch (m_alignment) {
+         case Qt::AlignLeft:
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+             anchors.setFlag(LayerShellQt::Window::AnchorTop);
++#endif
+             if (m_lengthMode == PanelView::LengthMode::Custom) {
+                 margins.setTop(margins.top() + m_offset);
+             }
+@@ -608,21 +643,28 @@
+         case Qt::AlignCenter:
+             break;
+         case Qt::AlignRight:
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+             anchors.setFlag(LayerShellQt::Window::AnchorBottom);
++#endif
+             if (m_lengthMode == PanelView::LengthMode::Custom) {
+                 margins.setBottom(margins.bottom() + m_offset);
+             }
+             break;
+         }
+         if (m_lengthMode == PanelView::LengthMode::FillAvailable) {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+             anchors.setFlag(LayerShellQt::Window::AnchorTop);
++#endif
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+             anchors.setFlag(LayerShellQt::Window::AnchorBottom);
++#endif
+         }
+     }
+ 
+     m_layerWindow->setAnchors(anchors);
+     m_layerWindow->setExclusiveEdge(edge);
+     m_layerWindow->setMargins(margins);
++#endif
+ 
+     requestUpdate();
+ }
+@@ -674,7 +716,9 @@
+ 
+     // At least one QWindow setGeometry is needed to avoid a protocol error
+     if (!size().isEmpty()) {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         m_layerWindow->setDesiredSize(geom.size());
++#endif
+ 
+         // Should not be needed on Wayland in general, but popups and things like that still need it.
+         // After all popups are ported to semantic positioning apis, this setPosition() can be removed.
+@@ -1100,10 +1144,12 @@
+     }
+ 
+     // layer surfaces can't be moved between outputs, so hide and show the window on a new output
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     const bool remap = m_layerWindow && isVisible();
+     if (remap) {
+         setVisible(false);
+     }
++#endif
+ 
+     if (!m_screenToFollow.isNull()) {
+         // disconnect from old screen
+@@ -1123,14 +1169,18 @@
+ 
+     m_screenToFollow = screen;
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     m_layerWindow->setScreen(screen);
++#endif
+ 
+     setScreen(screen);
+     adaptToScreen();
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     if (remap) {
+         setVisible(true);
+     }
++#endif
+ }
+ 
+ QScreen *PanelView::screenToFollow() const
+@@ -1419,6 +1469,7 @@
+     if (!containment()) {
+         return;
+     }
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     if (m_corona->isEditMode() && m_layerWindow && m_layerWindow->exclusionZone() == -1) {
+         // We set the exclusve zone to make sure the ruler does not
+         // overlap with the panel regardless of the visibility mode,
+@@ -1437,6 +1488,7 @@
+             qWarning() << "Warning: unexpected panel formFactor:" << containment()->formFactor() << "Horizontal or Vertical expected";
+         }
+     }
++#endif
+     if (m_corona->isEditMode() || !m_screenToFollow) {
+         return;
+     }
+@@ -1444,15 +1496,23 @@
+     switch (m_visibilityMode) {
+     case NormalPanel:
+         if (m_corona->shouldPanelReserveSpace(this)) {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+             m_layerWindow->setExclusiveZone(thickness());
++#endif
+         } else {
+-            m_layerWindow->setExclusiveZone(-1);
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
++    #if defined(WITH_WAYLAND) && WITH_WAYLAND
++        m_layerWindow->setExclusiveZone(-1);
++#endif
++#endif
+         }
+         break;
+     case AutoHide:
+     case DodgeWindows:
+     case WindowsGoBelow:
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         m_layerWindow->setExclusiveZone(-1);
++#endif
+         break;
+     }
+     requestUpdate();
+@@ -1462,7 +1522,7 @@
+ {
+     restore();
+     Plasma::Containment *const cont = containment();
+-    connect(m_corona, &Plasma::Corona::editModeChanged, this, [this](bool edit) {
++    connect(m_corona, &Plasma::Corona::editModeChanged, this, [this](bool) {
+         updateExclusiveZone();
+     });
+     updateExclusiveZone();
+@@ -1568,7 +1628,9 @@
+         showTemporarily();
+         setFlags(flags() | Qt::WindowDoesNotAcceptFocus);
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         m_layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
++#endif
+         requestUpdate();
+ 
+     } else if (status == Plasma::Types::AcceptingInputStatus) {
+@@ -1576,7 +1638,9 @@
+         setFlags(flags() & ~Qt::WindowDoesNotAcceptFocus);
+         showTemporarily();
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         m_layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
++#endif
+         requestUpdate();
+ 
+         const auto nextItem = rootObject()->nextItemInFocusChain();
+@@ -1594,7 +1658,9 @@
+ 
+         restoreAutoHide();
+         setFlags(flags() | Qt::WindowDoesNotAcceptFocus);
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+         m_layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
++#endif
+             requestUpdate();
+     }
+ }
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/shell/panelview.h plasma-workspace-6.8.4/shell/panelview.h
+--- plasma-workspace-6.8.4/shell/panelview.h	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/shell/panelview.h	2026-12-25 17:18:55.762066652 +0000
+@@ -21,10 +21,14 @@
+ class AutoHideScreenEdge;
+ class ShellCorona;
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ namespace LayerShellQt
+ {
+ class Window;
+ }
++#endif
++#endif
+ 
+ class PanelView : public PlasmaQuick::ContainmentView
+ 
+@@ -360,7 +364,11 @@
+     QTimer m_unhideTimer;
+     Plasma::Types::BackgroundHints m_backgroundHints;
+     KSvg::FrameSvg::EnabledBorders m_enabledBorders = KSvg::FrameSvg::AllBorders;
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     LayerShellQt::Window *m_layerWindow = nullptr;
++#endif
++#endif
+     QPointer<QScreen> m_lastScreen;
+     QPointer<QScreen> m_screenToFollow;
+     QMetaObject::Connection m_transientWindowVisibleWatcher;
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/shell/shellcorona.cpp plasma-workspace-6.8.4/shell/shellcorona.cpp
+--- plasma-workspace-6.8.4/shell/shellcorona.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/shell/shellcorona.cpp	2026-12-25 17:40:49.678683500 +0000
+@@ -43,10 +43,18 @@
+ #include <PlasmaActivities/Consumer>
+ #include <PlasmaActivities/Controller>
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <KWayland/Client/connection_thread.h>
++#endif
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <KWayland/Client/plasmashell.h>
++#endif
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <KWayland/Client/plasmawindowmanagement.h>
++#endif
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <KWayland/Client/registry.h>
++#endif
+ #include <qassert.h>
+ 
+ #include "alternativeshelper.h"
+@@ -115,7 +123,9 @@
+     , m_shellContainmentConfig(nullptr)
+ {
+     connect(this, &Plasma::Corona::containmentUiReadyChanged, this, &ShellCorona::checkAllDesktopsUiReady);
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     setupWaylandIntegration();
++#endif
+ 
+     qDBusRegisterMetaType<QColor>();
+ 
+@@ -1354,9 +1364,11 @@
+ 
+ void ShellCorona::savePreviousWindow()
+ {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     if (m_waylandWindowManagement && !m_previousPlasmaWindow) {
+         m_previousPlasmaWindow = m_waylandWindowManagement->activeWindow();
+     }
++#endif
+ }
+ 
+ void ShellCorona::restorePreviousWindow()
+@@ -1365,16 +1377,20 @@
+         return;
+     }
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     if (m_previousPlasmaWindow) {
+         m_previousPlasmaWindow->requestActivate();
+     }
++#endif
+ 
+     clearPreviousWindow();
+ }
+ 
+ void ShellCorona::clearPreviousWindow()
+ {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     m_previousPlasmaWindow = nullptr;
++#endif
+ }
+ 
+ ///// SLOTS
+@@ -1630,7 +1646,7 @@
+         connect(panel, &PanelView::thicknessChanged, this, rectNotify);
+         connect(panel, &PanelView::userConfiguringChanged, this, &ShellCorona::panelBeingConfiguredChanged);
+ 
+-        auto checkUiReady = [this, panel = QPointer{panel}](bool visible) {
++        auto checkUiReady = [this, panel = QPointer{panel}](bool) {
+             // Be mindful of what you capture in this lambda. At the time of writing the connects only ensures 'this'
+             // is still alive. Panel may not be, so weak pointer it.
+             if (!panel) {
+@@ -2893,6 +2909,7 @@
+     return false;
+ }
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ void ShellCorona::setupWaylandIntegration()
+ {
+     using namespace KWayland::Client;
+@@ -2909,6 +2926,7 @@
+     connection->roundtrip();
+     qApp->installEventFilter(new DismissPopupEventFilter(this));
+ }
++#endif
+ 
+ ScreenPool *ShellCorona::screenPool() const
+ {
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/shell/shellcorona.h plasma-workspace-6.8.4/shell/shellcorona.h
+--- plasma-workspace-6.8.4/shell/shellcorona.h	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/shell/shellcorona.h	2026-12-25 17:09:24.632088317 +0000
+@@ -44,11 +44,13 @@
+ class Applet;
+ } // namespace Plasma
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ namespace KWayland::Client
+ {
+ class PlasmaWindow;
+ class PlasmaWindowManagement;
+ }
++#endif
+ 
+ class ShellCorona : public Plasma::Corona, QDBusContext
+ {
+@@ -284,7 +286,9 @@
+     void destroyDesktopsAndPanels();
+     void updateStruts();
+     DesktopView *desktopForScreen(QScreen *screen) const;
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     void setupWaylandIntegration();
++#endif
+     void executeSetupPlasmoidScript(Plasma::Containment *containment, Plasma::Applet *applet);
+     void checkAllDesktopsUiReady();
+     void activateLauncherMenu(const QString &screenName);
+@@ -323,9 +327,13 @@
+     QTimer m_waitingPanelsTimer;
+     QTimer m_appConfigSyncTimer;
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     // For getting the active window on Wayland
+     KWayland::Client::PlasmaWindowManagement *m_waylandWindowManagement = nullptr;
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     QPointer<KWayland::Client::PlasmaWindow> m_previousPlasmaWindow;
++#endif
++#endif
+     bool m_closingDown : 1;
+     bool m_screenReorderInProgress = false;
+     QString m_testModeLayout;
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/shell/tests/CMakeLists.txt plasma-workspace-6.8.4/shell/tests/CMakeLists.txt
+--- plasma-workspace-6.8.4/shell/tests/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/shell/tests/CMakeLists.txt	2026-12-25 14:52:33.939066278 +0000
+@@ -7,22 +7,28 @@
+     ${CMAKE_CURRENT_BINARY_DIR}/../screenpool-debug.cpp
+     )
+ add_executable(screenpoolmanualtest)
+-qt6_generate_wayland_protocol_client_sources(screenpoolmanualtest FILES
++if(WITH_WAYLAND)
++    qt6_generate_wayland_protocol_client_sources(screenpoolmanualtest FILES
+     ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-order-v1.xml)
++endif()
+ 
+ target_sources(screenpoolmanualtest PRIVATE ${screenpoolmanualtest_SRCS})
+ target_link_libraries(screenpoolmanualtest
+             Qt::Test
+             Qt::Gui
+             Qt::Widgets
+-            Qt::WaylandClient
+             KF6::ConfigCore
+             KF6::Service
+             KF6::WindowSystem
+-            Plasma::KWaylandClient
+-            Wayland::Client
+             PW::KWorkspace
+                         )
++if(WITH_WAYLAND)
++    target_link_libraries(screenpoolmanualtest
++        Qt::WaylandClient
++        Plasma::KWaylandClient
++        Wayland::Client
++    )
++endif()
+ if(QT_QTOPENGL_FOUND)
+     target_link_libraries(screenpoolmanualtest Qt::OpenGL)
+ endif()
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/startkde/session-restore/CMakeLists.txt plasma-workspace-6.8.4/startkde/session-restore/CMakeLists.txt
+--- plasma-workspace-6.8.4/startkde/session-restore/CMakeLists.txt	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/startkde/session-restore/CMakeLists.txt	2026-12-25 15:02:58.542375929 +0000
+@@ -14,7 +14,6 @@
+     KF6::ConfigCore
+     PW::LibTaskManager
+     Qt6::GuiPrivate
+-    Wayland::Client
+ )
+ 
+ 
+@@ -37,3 +36,9 @@
+ 
+ ecm_install_configured_files(INPUT org.kde.plasma-fallback-session-save.desktop.in @ONLY DESTINATION ${KDE_INSTALL_APPDIR})
+ ecm_install_configured_files(INPUT org.kde.plasma-fallback-session-restore.desktop.in @ONLY DESTINATION ${KDE_INSTALL_AUTOSTARTDIR})
++
++if(WITH_WAYLAND)
++    target_link_libraries(plasma-fallback-session-save PRIVATE 
++        Wayland::Client
++    )
++endif()
+diff '--color=auto' -uPNr plasma-workspace-6.8.4/startkde/session-restore/save.cpp plasma-workspace-6.8.4/startkde/session-restore/save.cpp
+--- plasma-workspace-6.8.4/startkde/session-restore/save.cpp	2026-12-01 07:45:46.000000000 +0000
++++ plasma-workspace-6.8.4/startkde/session-restore/save.cpp	2026-12-25 17:16:57.978737788 +0000
+@@ -16,7 +16,9 @@
+ 
+ #include <qpa/qplatformnativeinterface.h>
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <wayland-client-core.h>
++#endif
+ 
+ #include <abstracttasksmodel.h>
+ #include <windowtasksmodel.h>
+@@ -39,6 +41,7 @@
+     TaskManager::WindowTasksModel tasksModel(&a);
+ 
+     //
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     auto native = qGuiApp->platformNativeInterface();
+     auto display = static_cast<struct ::wl_display *>(native->nativeResourceForIntegration("wl_display"));
+     if (display) {
+@@ -47,6 +50,7 @@
+         // fetch all window properties
+         wl_display_roundtrip(display);
+     }
++#endif
+ 
+     KSharedConfig::Ptr config = KSharedConfig::openStateConfig();
+ 

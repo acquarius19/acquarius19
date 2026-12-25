@@ -1,0 +1,339 @@
+diff '--color=auto' -uPNr libkscreen-6.8.4/CMakeLists.txt libkscreen-6.8.4/CMakeLists.txt
+--- libkscreen-6.8.4/CMakeLists.txt	2026-12-01 07:43:26.000000000 +0000
++++ libkscreen-6.8.4/CMakeLists.txt	2026-12-25 09:07:50.729850474 +0000
+@@ -29,19 +29,27 @@
+ include(KDEGitCommitHooks)
+ include(ECMDeprecationSettings)
+ 
+-find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED Core DBus Gui Test WaylandClient)
++option(WITH_WAYLAND "Build Wayland client backend support" OFF)
++add_feature_info(WITH_WAYLAND ${WITH_WAYLAND} "Wayland client backend")
+ 
+-find_package(Qt6GuiPrivate ${QT_MIN_VERSION} REQUIRED NO_MODULE)
+-
+-find_package(WaylandScanner)
+-
+-find_package(PlasmaWaylandProtocols 1.23 CONFIG)
+-set_package_properties(PlasmaWaylandProtocols PROPERTIES TYPE REQUIRED)
+-
+-find_package(Wayland 1.24 COMPONENTS Client)
+-set_package_properties(Wayland PROPERTIES
+-                       TYPE REQUIRED
+-                      )
++set(_kscreen_qt_components Core DBus Gui Test)
++if(WITH_WAYLAND)
++    list(APPEND _kscreen_qt_components WaylandClient)
++endif()
++find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED ${_kscreen_qt_components})
++
++if(WITH_WAYLAND)
++    find_package(Qt6GuiPrivate ${QT_MIN_VERSION} REQUIRED NO_MODULE)
++    find_package(WaylandScanner REQUIRED)
++
++    find_package(PlasmaWaylandProtocols 1.23 CONFIG)
++    set_package_properties(PlasmaWaylandProtocols PROPERTIES TYPE REQUIRED)
++
++    find_package(Wayland 1.24 COMPONENTS Client)
++    set_package_properties(Wayland PROPERTIES
++                           TYPE REQUIRED
++                          )
++endif()
+ 
+ option(BUILD_QCH "Build API documentation in QCH format (for e.g. Qt Assistant, Qt Creator & KDevelop)" OFF)
+ add_feature_info(QCH ${BUILD_QCH} "API documentation in QCH format (for e.g. Qt Assistant, Qt Creator & KDevelop)")
+diff '--color=auto' -uPNr libkscreen-6.8.4/autotests/CMakeLists.txt libkscreen-6.8.4/autotests/CMakeLists.txt
+--- libkscreen-6.8.4/autotests/CMakeLists.txt	2026-12-01 07:43:26.000000000 +0000
++++ libkscreen-6.8.4/autotests/CMakeLists.txt	2026-12-25 09:13:42.579837135 +0000
+@@ -1,7 +1,8 @@
+ add_definitions(-DTEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/configs/")
+ 
+-include_directories(${CMAKE_CURRENT_BINARY_DIR} ${CMAKE_SOURCE_DIR}/tests/kwayland/)
+-
++if(WITH_WAYLAND)
++    include_directories(${CMAKE_CURRENT_BINARY_DIR} ${CMAKE_SOURCE_DIR}/tests/kwayland/)
++endif()
+ macro(KSCREEN_ADD_TEST)
+     foreach(_testname ${ARGN})
+         set(test_SRCS ${_testname}.cpp)
+diff '--color=auto' -uPNr libkscreen-6.8.4/src/CMakeLists.txt libkscreen-6.8.4/src/CMakeLists.txt
+--- libkscreen-6.8.4/src/CMakeLists.txt	2026-12-01 07:43:26.000000000 +0000
++++ libkscreen-6.8.4/src/CMakeLists.txt	2026-12-25 09:18:01.243160661 +0000
+@@ -14,12 +14,6 @@
+     edid.cpp
+     mode.cpp
+ 
+-    ../backends/kwayland/waylandbackend.cpp ../backends/kwayland/waylandbackend.h
+-    ../backends/kwayland/waylandconfig.cpp ../backends/kwayland/waylandconfig.h
+-    ../backends/kwayland/waylandoutputdevice.cpp ../backends/kwayland/waylandoutputdevice.h
+-    ../backends/kwayland/waylandoutputmanagement.cpp ../backends/kwayland/waylandoutputmanagement.h
+-    ../backends/kwayland/waylandoutputdevicemode.cpp ../backends/kwayland/waylandoutputdevicemode.h
+-    ../backends/kwayland/waylandscreen.cpp ../backends/kwayland/waylandscreen.h
+     ../backends/utils.cpp ../backends/utils.h
+ 
+     ../backends/fake/fake.cpp
+@@ -28,15 +22,6 @@
+     ../backends/fake/parser.h
+ )
+ 
+-qt_add_dbus_interface(libkscreen_SRCS ../backends/kwayland/org.kde.KWin.TabletModeManager.xml tabletmodemanager_interface)
+-
+-ecm_qt_declare_logging_category(libkscreen_SRCS
+-                                HEADER kscreen_kwayland_logging.h
+-                                IDENTIFIER KSCREEN_WAYLAND
+-                                CATEGORY_NAME kscreen.kwayland
+-				DESCRIPTION "kscreen wayland"
+-				EXPORT KSCREEN
+-)
+ 
+ ecm_qt_declare_logging_category(libkscreen_SRCS
+                                 HEADER kscreen_debug.h
+@@ -56,25 +41,44 @@
+ 
+ 
+ add_library(KF6Screen SHARED ${libkscreen_SRCS})
++target_compile_definitions(KF6Screen PRIVATE KSCREEN_WITH_WAYLAND=$<BOOL:${WITH_WAYLAND}>)
+ generate_export_header(KF6Screen BASE_NAME KScreen)
+ 
+ ecm_create_qm_loader(KF6Screen libkscreen6_qt)
+ 
+-qt6_generate_wayland_protocol_client_sources(KF6Screen
+-    PRIVATE_CODE
+-    FILES
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-device-v2.xml
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-management-v2.xml
+-)
+-
++if(WITH_WAYLAND)
++    target_sources(KF6Screen PRIVATE
++        ../backends/kwayland/waylandbackend.cpp ../backends/kwayland/waylandbackend.h
++        ../backends/kwayland/waylandconfig.cpp ../backends/kwayland/waylandconfig.h
++        ../backends/kwayland/waylandoutputdevice.cpp ../backends/kwayland/waylandoutputdevice.h
++        ../backends/kwayland/waylandoutputmanagement.cpp ../backends/kwayland/waylandoutputmanagement.h
++        ../backends/kwayland/waylandoutputdevicemode.cpp ../backends/kwayland/waylandoutputdevicemode.h
++        ../backends/kwayland/waylandscreen.cpp ../backends/kwayland/waylandscreen.h
++    )
++    qt_add_dbus_interface(KF6Screen_WAYLAND_SRCS
++        ../backends/kwayland/org.kde.KWin.TabletModeManager.xml tabletmodemanager_interface)
++    target_sources(KF6Screen PRIVATE ${KF6Screen_WAYLAND_SRCS})
++    ecm_qt_declare_logging_category(KF6Screen
++                                    HEADER kscreen_kwayland_logging.h
++                                    IDENTIFIER KSCREEN_WAYLAND
++                                    CATEGORY_NAME kscreen.kwayland
++                                    DESCRIPTION "kscreen wayland"
++                                    EXPORT KSCREEN
++    )
++    qt6_generate_wayland_protocol_client_sources(KF6Screen
++        PRIVATE_CODE
++        FILES
++            ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-device-v2.xml
++            ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-management-v2.xml
++    )
++    target_link_libraries(KF6Screen PRIVATE Qt::WaylandClient Wayland::Client)
++endif()
+ target_link_libraries(KF6Screen
+     PUBLIC
+     Qt::Core
+     Qt::Gui
+     PRIVATE
+     Qt::DBus
+-    Qt::WaylandClient
+-    Wayland::Client
+ )
+ 
+ set_target_properties(KF6Screen PROPERTIES
+diff '--color=auto' -uPNr libkscreen-6.8.4/src/backendmanager.cpp libkscreen-6.8.4/src/backendmanager.cpp
+--- libkscreen-6.8.4/src/backendmanager.cpp	2026-12-01 07:43:26.000000000 +0000
++++ libkscreen-6.8.4/src/backendmanager.cpp	2026-12-25 09:24:03.166480272 +0000
+@@ -9,9 +9,12 @@
+ #include "backendmanager_p.h"
+ 
+ #include "../backends/fake/fake.h"
++#if KSCREEN_WITH_WAYLAND
+ #include "../backends/kwayland/waylandbackend.h"
++#endif
+ #include "abstractbackend.h"
+ #include "configmonitor.h"
++#include "kscreen_debug.h"
+ 
+ using namespace KScreen;
+ 
+@@ -58,8 +61,14 @@
+         mInProcessBackend = new Fake;
+         mInProcessBackend->init(mBackendArguments);
+     } else {
++#if KSCREEN_WITH_WAYLAND
+         mInProcessBackend = new WaylandBackend;
+         mInProcessBackend->init(mBackendArguments);
++#else
++        qCWarning(KSCREEN) << "Wayland backend disabled at build time; falling back to Fake backend";
++        mInProcessBackend = new Fake;
++        mInProcessBackend->init(mBackendArguments);
++#endif
+     }
+ 
+     ConfigMonitor::instance()->connectInProcessBackend(mInProcessBackend);
+diff '--color=auto' -uPNr libkscreen-6.8.4/src/libdpms/CMakeLists.txt libkscreen-6.8.4/src/libdpms/CMakeLists.txt
+--- libkscreen-6.8.4/src/libdpms/CMakeLists.txt	2026-12-01 07:43:26.000000000 +0000
++++ libkscreen-6.8.4/src/libdpms/CMakeLists.txt	2026-12-25 10:02:27.163059583 +0000
+@@ -2,17 +2,19 @@
+ # SPDX-FileCopyrightText: 2022 Aleix Pol Gonzalez <aleixpol@kde.org>
+ 
+ add_library(KF6ScreenDpms SHARED)
+-target_sources(KF6ScreenDpms PRIVATE dpms.cpp dpms.h abstractdpmshelper.cpp waylanddpmshelper.cpp waylanddpmshelper.cpp)
+-target_link_libraries(KF6ScreenDpms PUBLIC Qt::Gui
+-                                    PRIVATE Qt::GuiPrivate Qt::WaylandClient Wayland::Client
+-)
+-
+-qt6_generate_wayland_protocol_client_sources(KF6ScreenDpms
+-    PRIVATE_CODE
+-    FILES
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/dpms.xml
+-)
++target_sources(KF6ScreenDpms PRIVATE dpms.cpp dpms.h abstractdpmshelper.cpp)
++target_compile_definitions(KF6ScreenDpms PRIVATE KSCREEN_WITH_WAYLAND=$<BOOL:${WITH_WAYLAND}>)
++target_link_libraries(KF6ScreenDpms PUBLIC Qt::Gui)
+ 
++if(WITH_WAYLAND)
++    target_sources(KF6ScreenDpms PRIVATE waylanddpmshelper.cpp)
++    target_link_libraries(KF6ScreenDpms PRIVATE Qt::GuiPrivate Qt::WaylandClient Wayland::Client)
++    qt6_generate_wayland_protocol_client_sources(KF6ScreenDpms
++        PRIVATE_CODE
++        FILES
++            ${PLASMA_WAYLAND_PROTOCOLS_DIR}/dpms.xml
++    )
++endif()
+ set_target_properties(KF6ScreenDpms PROPERTIES
+     VERSION "${KSCREEN_VERSION}"
+     SOVERSION "${KSCREEN_SOVERSION}"
+diff '--color=auto' -uPNr libkscreen-6.8.4/src/libdpms/CMakeLists.txt.bak libkscreen-6.8.4/src/libdpms/CMakeLists.txt.bak
+--- libkscreen-6.8.4/src/libdpms/CMakeLists.txt.bak	1970-01-01 00:00:00.000000000 +0000
++++ libkscreen-6.8.4/src/libdpms/CMakeLists.txt.bak	2026-12-25 10:02:27.163059583 +0000
+@@ -0,0 +1,53 @@
++# SPDX-License-Identifier: BSD-3-Clause
++# SPDX-FileCopyrightText: 2022 Aleix Pol Gonzalez <aleixpol@kde.org>
++
++add_library(KF6ScreenDpms SHARED)
++target_sources(KF6ScreenDpms PRIVATE dpms.cpp dpms.h abstractdpmshelper.cpp)
++target_compile_definitions(KF6ScreenDpms PRIVATE KSCREEN_WITH_WAYLAND=$<BOOL:${WITH_WAYLAND}>)
++target_link_libraries(KF6ScreenDpms PUBLIC Qt::Gui
++                                   
++)
++
++if(WITH_WAYLAND)
++    target_sources(KF6ScreenDpms PRIVATE waylanddpmshelper.cpp)
++    target_link_libraries(KF6ScreenDpms)
++    qt6_generate_wayland_protocol_client_sources(KF6ScreenDpms
++        PRIVATE_CODE
++        FILES
++            ${PLASMA_WAYLAND_PROTOCOLS_DIR}/dpms.xml
++    )
++endif()
++set_target_properties(KF6ScreenDpms PROPERTIES
++    VERSION "${KSCREEN_VERSION}"
++    SOVERSION "${KSCREEN_SOVERSION}"
++    EXPORT_NAME ScreenDpms
++)
++generate_export_header(KF6ScreenDpms BASE_NAME KScreenDpms)
++
++install(TARGETS KF6ScreenDpms EXPORT KF6ScreenTargets ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
++add_library(KF6::ScreenDpms ALIAS KF6ScreenDpms)
++
++ecm_qt_declare_logging_category(KF6ScreenDpms
++                                HEADER kscreendpms_debug.h
++                                IDENTIFIER KSCREEN_DPMS
++                                CATEGORY_NAME org.kde.kscreen.dpms
++				DESCRIPTION "kscreen dpms"
++				EXPORT KSCREEN
++)
++
++ecm_generate_headers(KScreenDpms_HEADERS
++    HEADER_NAMES
++        Dpms
++    PREFIX KScreenDpms
++    REQUIRED_HEADERS KScreenDpms_REQ_HEADERS
++)
++
++target_include_directories(KF6ScreenDpms INTERFACE "$<INSTALL_INTERFACE:${KDE_INSTALL_INCLUDEDIR_KF}/KScreen>"
++                                                   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}>"
++)
++
++install(FILES ${KScreenDpms_HEADERS}
++        DESTINATION ${KDE_INSTALL_INCLUDEDIR_KF}/KScreen/KScreenDpms
++        COMPONENT Devel)
++install(FILES ${KScreenDpms_REQ_HEADERS} ${CMAKE_CURRENT_BINARY_DIR}/kscreendpms_export.h
++        DESTINATION ${KDE_INSTALL_INCLUDEDIR_KF}/KScreen/kscreendpms)
+diff '--color=auto' -uPNr libkscreen-6.8.4/src/libdpms/dpms.cpp libkscreen-6.8.4/src/libdpms/dpms.cpp
+--- libkscreen-6.8.4/src/libdpms/dpms.cpp	2026-12-01 07:43:26.000000000 +0000
++++ libkscreen-6.8.4/src/libdpms/dpms.cpp	2026-12-25 09:27:14.466473019 +0000
+@@ -3,14 +3,18 @@
+ // SPDX-License-Identifier: LGPL-2.1-or-later
+ 
+ #include "dpms.h"
++#include "abstractdpmshelper_p.h"
+ #include "kscreendpms_debug.h"
++#if KSCREEN_WITH_WAYLAND
+ #include "waylanddpmshelper_p.h"
++#endif
+ 
+ #include <QGuiApplication>
+ 
+ KScreen::Dpms::Dpms(QObject *parent)
+     : QObject(parent)
+ {
++#if KSCREEN_WITH_WAYLAND
+     if (QGuiApplication::platformName().startsWith(QLatin1String("wayland"), Qt::CaseInsensitive)) {
+         m_helper.reset(new WaylandDpmsHelper);
+     } else {
+@@ -18,10 +22,16 @@
+         Q_ASSERT(false);
+         return;
+     }
++#else
++    qCWarning(KSCREEN_DPMS) << "Wayland DPMS support disabled at build time. Platform name is" << QGuiApplication::platformName();
++    return;
++#endif
+ 
++#if KSCREEN_WITH_WAYLAND
+     connect(m_helper.data(), &AbstractDpmsHelper::supportedChanged, this, &Dpms::supportedChanged);
+     connect(m_helper.data(), &AbstractDpmsHelper::modeChanged, this, &Dpms::modeChanged);
+     connect(m_helper.data(), &AbstractDpmsHelper::hasPendingChangesChanged, this, &Dpms::hasPendingChangesChanged);
++#endif
+ }
+ 
+ KScreen::Dpms::~Dpms()
+@@ -30,17 +40,32 @@
+ 
+ void KScreen::Dpms::switchMode(KScreen::Dpms::Mode mode, const QList<QScreen *> &screens)
+ {
+-    m_helper->trigger(mode, screens.isEmpty() ? qGuiApp->screens() : screens);
++#if KSCREEN_WITH_WAYLAND
++    if (m_helper) {
++        m_helper->trigger(mode, screens.isEmpty() ? qGuiApp->screens() : screens);
++    }
++#else
++    Q_UNUSED(mode);
++    Q_UNUSED(screens);
++#endif
+ }
+ 
+ bool KScreen::Dpms::isSupported() const
+ {
+-    return m_helper->isSupported();
++#if KSCREEN_WITH_WAYLAND
++    return m_helper ? m_helper->isSupported() : false;
++#else
++    return false;
++#endif
+ }
+ 
+ bool KScreen::Dpms::hasPendingChanges() const
+ {
+-    return m_helper->hasPendingChanges();
++#if KSCREEN_WITH_WAYLAND
++    return m_helper ? m_helper->hasPendingChanges() : false;
++#else
++    return false;
++#endif
+ }
+ 
+ #include "moc_dpms.cpp"

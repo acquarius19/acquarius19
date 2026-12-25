@@ -1,0 +1,11 @@
+--- cargo-c-0.10.28/src/cli.rs	2026-12-22 14:26:01.552841504 +0000
++++ cargo-c-0.10.28/src/cli.rs	2026-12-22 14:30:02.156165907 +0000
+@@ -179,7 +179,7 @@
+         )
+         .arg_profile("Build artifacts with the specified profile")
+         .arg_features()
+-        .arg_target_triple("Build for the target triple")
++        .arg_target_tuple("Build for the target triple")
+         .arg_target_dir()
+         .arg_message_format();
+ 

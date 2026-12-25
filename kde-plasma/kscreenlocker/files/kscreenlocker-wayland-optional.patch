@@ -1,0 +1,137 @@
+diff '--color=auto' -uPNr kscreenlocker-6.8.4/CMakeLists.txt kscreenlocker-6.8.4/CMakeLists.txt
+--- kscreenlocker-6.8.4/CMakeLists.txt	2026-12-01 07:42:40.000000000 +0000
++++ kscreenlocker-6.8.4/CMakeLists.txt	2026-12-25 12:54:02.662669234 +0000
+@@ -1,6 +1,8 @@
+ cmake_minimum_required(VERSION 3.16)
+ 
+ project(kscreenlocker)
++
++option(WITH_WAYLAND "Build with Wayland / LayerShellQt support" OFF)
+ set(CMAKE_C_STANDARD 99)
+ set(PROJECT_VERSION "6.8.4")
+ set(PROJECT_VERSION_MAJOR 6)
+@@ -48,7 +50,18 @@
+ 
+ find_package(PlasmaQuick ${PROJECT_DEP_VERSION} REQUIRED)
+ 
+-find_package(LayerShellQt REQUIRED)
++set(HAVE_LAYER_SHELL_QT FALSE)
++if(WITH_WAYLAND)
++    find_package(LayerShellQt CONFIG)
++    set_package_properties(LayerShellQt PROPERTIES
++        DESCRIPTION "Qt6 Layer Shell protocol library"
++        TYPE OPTIONAL
++        PURPOSE "Required for Wayland lock screen layer-shell support"
++    )
++    if(LayerShellQt_FOUND)
++        set(HAVE_LAYER_SHELL_QT TRUE)
++    endif()
++endif()
+ find_package(KF6Screen REQUIRED)
+ 
+ find_package(loginctl)
+diff '--color=auto' -uPNr kscreenlocker-6.8.4/autotests/authenticatorstest.cpp kscreenlocker-6.8.4/autotests/authenticatorstest.cpp
+--- kscreenlocker-6.8.4/autotests/authenticatorstest.cpp	2026-12-01 07:42:40.000000000 +0000
++++ kscreenlocker-6.8.4/autotests/authenticatorstest.cpp	2026-12-25 13:03:03.809315380 +0000
+@@ -32,7 +32,7 @@
+     auto authenticators = config.group(u"Authenticators"_s);
+     authenticators.writeEntry("Fingerprint", true);
+     authenticators.writeEntry("Face", false);
+-    QVERIFY(config.sync());
++    QVERIFY(config.syncNow());
+ }
+ 
+ void AuthenticatorsTest::testRememberedAuthenticator_data()
+@@ -60,7 +60,7 @@
+     } else {
+         greeter.writeEntry("Authenticator", remembered);
+     }
+-    QVERIFY(config->sync());
++    QVERIFY(config->syncNow());
+ 
+     PamAuthenticators authenticators(u"test_user"_s);
+     QCOMPARE(authenticators.property("authenticator").value<PamAuthenticators::Authenticator>(), expected);
+diff '--color=auto' -uPNr kscreenlocker-6.8.4/config-kscreenlocker.h.cmake kscreenlocker-6.8.4/config-kscreenlocker.h.cmake
+--- kscreenlocker-6.8.4/config-kscreenlocker.h.cmake	2026-12-01 07:42:40.000000000 +0000
++++ kscreenlocker-6.8.4/config-kscreenlocker.h.cmake	2026-12-25 12:54:02.662669234 +0000
+@@ -2,3 +2,5 @@
+ #cmakedefine01 HAVE_PR_SET_DUMPABLE
+ #cmakedefine01 HAVE_SYS_PROCCTL_H
+ #cmakedefine01 HAVE_PROC_TRACE_CTL
++
++#cmakedefine01 HAVE_LAYER_SHELL_QT
+diff '--color=auto' -uPNr kscreenlocker-6.8.4/greeter/CMakeLists.txt kscreenlocker-6.8.4/greeter/CMakeLists.txt
+--- kscreenlocker-6.8.4/greeter/CMakeLists.txt	2026-12-01 07:42:40.000000000 +0000
++++ kscreenlocker-6.8.4/greeter/CMakeLists.txt	2026-12-25 12:57:27.385994803 +0000
+@@ -79,7 +79,7 @@
+     Qt::DBus
+     Qt::Quick
+     Qt::Qml
+-    LayerShellQt::Interface
++    $<$<BOOL:${HAVE_LAYER_SHELL_QT}>:LayerShellQt::Interface>
+     KF6::ScreenDpms
+ )
+ 
+diff '--color=auto' -uPNr kscreenlocker-6.8.4/greeter/greeterapp.cpp kscreenlocker-6.8.4/greeter/greeterapp.cpp
+--- kscreenlocker-6.8.4/greeter/greeterapp.cpp	2026-12-01 07:42:40.000000000 +0000
++++ kscreenlocker-6.8.4/greeter/greeterapp.cpp	2026-12-25 12:57:27.385994803 +0000
+@@ -17,7 +17,9 @@
+ #include <unistd.h>
+ #include <kscreenlocker_greet_logging.h>
+ 
++#if HAVE_LAYER_SHELL_QT
+ #include <LayerShellQt/Window>
++#endif
+ 
+ // KDE
+ #include <KAuthorized>
+@@ -402,12 +404,14 @@
+     Q_ASSERT(dynamic_cast<NoAccessNetworkAccessManagerFactory *>(view->engine()->networkAccessManagerFactory()));
+ 
+     if (KWindowSystem::isPlatformWayland()) {
++#if HAVE_LAYER_SHELL_QT
+         if (auto layerShellWindow = LayerShellQt::Window::get(view)) {
+             layerShellWindow->setExclusiveZone(-1);
+             layerShellWindow->setLayer(LayerShellQt::Window::LayerTop);
+             layerShellWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityExclusive);
+             layerShellWindow->setScreen(screen);
+         }
++#endif
+     }
+ 
+     // showFullScreen is implicit on X11 (through geometry and hints) and Wayland (layer-shell)
+diff '--color=auto' -uPNr kscreenlocker-6.8.4/greeter/main.cpp kscreenlocker-6.8.4/greeter/main.cpp
+--- kscreenlocker-6.8.4/greeter/main.cpp	2026-12-01 07:42:40.000000000 +0000
++++ kscreenlocker-6.8.4/greeter/main.cpp	2026-12-25 12:57:27.385994803 +0000
+@@ -21,7 +21,9 @@
+ #include <prctls.h>
+ 
+ #include <KSignalHandler>
++#if HAVE_LAYER_SHELL_QT
+ #include <LayerShellQt/Shell>
++#endif
+ 
+ static void signalHandler(int signum)
+ {
+diff '--color=auto' -uPNr kscreenlocker-6.8.4/greeter/pamauthenticators.cpp kscreenlocker-6.8.4/greeter/pamauthenticators.cpp
+--- kscreenlocker-6.8.4/greeter/pamauthenticators.cpp	2026-12-01 07:42:40.000000000 +0000
++++ kscreenlocker-6.8.4/greeter/pamauthenticators.cpp	2026-12-25 13:03:03.809315380 +0000
+@@ -66,7 +66,7 @@
+     auto authenticators = QMetaEnum::fromType<Authenticator>();
+     auto group = KSharedConfig::openStateConfig(u"kscreenlockerrc"_s)->group(u"Greeter"_s);
+     group.writeEntry("Authenticator", authenticators.valueToKey(std::to_underlying(authenticator)));
+-    group.sync();
++    group.syncNow();
+ }
+ 
+ bool PamAuthenticators::isUnlocked() const
+diff '--color=auto' -uPNr kscreenlocker-6.8.4/kcm/kscreenlockerdata.cpp kscreenlocker-6.8.4/kcm/kscreenlockerdata.cpp
+--- kscreenlocker-6.8.4/kcm/kscreenlockerdata.cpp	2026-12-01 07:42:40.000000000 +0000
++++ kscreenlocker-6.8.4/kcm/kscreenlockerdata.cpp	2026-12-25 13:03:03.809315380 +0000
+@@ -20,6 +20,5 @@
+     return KScreenSaverSettings::getInstance().isDefaults() && m_appearanceSettings->isDefaults();
+ }
+ 
+-#include "kscreenlockerdata.moc"
+ 
+ #include "moc_kscreenlockerdata.cpp"
