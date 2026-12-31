@@ -37,7 +37,7 @@ DEPEND="
 	x11-libs/pango[introspection]
 "
 BDEPEND="
-	app-text/docbook-xml-dtd:4.1.2
+	app-text/docbook-xml-dtd
 	>=app-text/xmlto-0.0.22
 	dev-perl/XML-Parser
 	dev-util/desktop-file-utils
@@ -61,6 +61,7 @@ RDEPEND="
 PATCHES=(
 	# git master (1.5.19)
 	"${FILESDIR}/${P}-fix-debugprint-exception.patch"
+	"${FILESDIR}/xmlto-without-validation.patch"
 )
 
 src_configure() {

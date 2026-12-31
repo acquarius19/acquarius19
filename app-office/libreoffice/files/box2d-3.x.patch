@@ -1,0 +1,164 @@
+diff '--color=auto' -uPNr a/configure.ac b/configure.ac
+--- a/configure.ac	2026-12-30 15:39:53.392825017 +0000
++++ b/configure.ac	2026-12-30 15:32:51.189507356 +0000
+@@ -12273,7 +12273,7 @@
+ dnl ===================================================================
+ AC_MSG_CHECKING([which box2d to use])
+ BOX2D_MAJOR=3
+-BOX2D_MINOR=1
++BOX2D_MINOR=2
+ if test "$with_system_box2d" = "yes"; then
+     AC_MSG_RESULT([external])
+     SYSTEM_BOX2D=TRUE
+diff '--color=auto' -uPNr a/external/box2d/StaticLibrary_box2d.mk b/external/box2d/StaticLibrary_box2d.mk
+--- a/external/box2d/StaticLibrary_box2d.mk	2026-12-16 22:00:48.000000000 +0000
++++ b/external/box2d/StaticLibrary_box2d.mk	2026-10-30 23:12:36.000000000 +0000
+@@ -27,6 +27,10 @@
+ ))
+ endif
+ 
++$(eval $(call gb_StaticLibrary_add_defs,box2d,\
++    -DBOX2D_DISABLE_SIMD \
++))
++
+ $(eval $(call gb_StaticLibrary_add_generated_cobjects,box2d,\
+ 	UnpackedTarball/box2d/src/aabb \
+ 	UnpackedTarball/box2d/src/arena_allocator \
+@@ -34,31 +38,37 @@
+ 	UnpackedTarball/box2d/src/dynamic_tree \
+ 	UnpackedTarball/box2d/src/island \
+ 	UnpackedTarball/box2d/src/motor_joint \
++	UnpackedTarball/box2d/src/mover_joint \
+ 	UnpackedTarball/box2d/src/table \
+ 	UnpackedTarball/box2d/src/wheel_joint \
+ 	UnpackedTarball/box2d/src/broad_phase \
+ 	UnpackedTarball/box2d/src/core \
+ 	UnpackedTarball/box2d/src/geometry \
+ 	UnpackedTarball/box2d/src/joint \
+-	UnpackedTarball/box2d/src/mouse_joint \
+ 	UnpackedTarball/box2d/src/shape \
+ 	UnpackedTarball/box2d/src/timer \
+-	UnpackedTarball/box2d/src/world \
+-	UnpackedTarball/box2d/src/array \
+ 	UnpackedTarball/box2d/src/constraint_graph \
+ 	UnpackedTarball/box2d/src/distance \
+ 	UnpackedTarball/box2d/src/hull \
+ 	UnpackedTarball/box2d/src/manifold \
++	UnpackedTarball/box2d/src/parallel_for \
++	UnpackedTarball/box2d/src/physics_world \
++	UnpackedTarball/box2d/src/pogo_joint \
+ 	UnpackedTarball/box2d/src/prismatic_joint \
+ 	UnpackedTarball/box2d/src/types \
+ 	UnpackedTarball/box2d/src/bitset \
+ 	UnpackedTarball/box2d/src/contact \
+ 	UnpackedTarball/box2d/src/contact_solver \
++	UnpackedTarball/box2d/src/contact_solver_w4 \
+ 	UnpackedTarball/box2d/src/distance_joint \
+ 	UnpackedTarball/box2d/src/id_pool \
+ 	UnpackedTarball/box2d/src/math_functions \
+ 	UnpackedTarball/box2d/src/revolute_joint \
++	UnpackedTarball/box2d/src/recording \
++	UnpackedTarball/box2d/src/snapshot \
++	UnpackedTarball/box2d/src/scheduler \
+ 	UnpackedTarball/box2d/src/sensor \
++	UnpackedTarball/box2d/src/simd \
+ 	UnpackedTarball/box2d/src/solver \
+ 	UnpackedTarball/box2d/src/solver_set \
+ 	UnpackedTarball/box2d/src/weld_joint \
+diff '--color=auto' -uPNr a/external/box2d/UnpackedTarball_box2d.mk b/external/box2d/UnpackedTarball_box2d.mk
+--- a/external/box2d/UnpackedTarball_box2d.mk	2026-12-16 22:00:48.000000000 +0000
++++ b/external/box2d/UnpackedTarball_box2d.mk	2026-10-30 23:12:36.000000000 +0000
+@@ -13,6 +13,7 @@
+ 
+ $(eval $(call gb_UnpackedTarball_add_patches,box2d, \
+ 	external/box2d/wasm.patch \
++	external/box2d/win32.patch \
+ ))
+ 
+ # vim: set noet sw=4 ts=4:
+diff '--color=auto' -uPNr a/external/box2d/wasm.patch b/external/box2d/wasm.patch
+--- a/external/box2d/wasm.patch	2026-12-16 22:00:48.000000000 +0000
++++ b/external/box2d/wasm.patch	2026-10-30 23:12:36.000000000 +0000
+@@ -1,13 +1,12 @@
+ --- box2d/src/core.h	2026-05-08 15:52:10.437558753 +0200
+ +++ box2d/src/core.h	2026-05-08 15:53:32.176900568 +0200
+-@@ -72,10 +72,6 @@
+- 	#elif defined( B2_CPU_ARM )
+- 		#define B2_SIMD_NEON
+- 		#define B2_SIMD_WIDTH 4
++@@ -65,9 +65,6 @@
++ 			// and unverifiable performance.
++ 			#define B2_SIMD_NONE
++ 		#endif
+ -	#elif defined( B2_CPU_WASM )
+ -		#define B2_CPU_WASM
+ -		#define B2_SIMD_SSE2
+--		#define B2_SIMD_WIDTH 4
+  	#else
+  		#define B2_SIMD_NONE
+- 		#define B2_SIMD_WIDTH 4
++ 	#endif
+diff '--color=auto' -uPNr a/external/box2d/win32.patch b/external/box2d/win32.patch
+--- a/external/box2d/win32.patch	1970-01-01 00:00:00.000000000 +0000
++++ b/external/box2d/win32.patch	2026-10-30 23:12:36.000000000 +0000
+@@ -0,0 +1,47 @@
++--- box2d/src/core.c	2026-05-08 15:52:10.437558753 +0200
+++++ box2d/src/core.c	2026-05-08 15:53:32.176900568 +0200
++@@ -119,7 +119,7 @@
++ static b2AllocCallbackFcn* b2_allocFcn = NULL;
++ static b2FreeCallbackFcn* b2_freeFcn = NULL;
++ 
++-static b2AtomicI64 b2_byteCount;
+++static b2AtomicInt b2_byteCount;
++ 
++ void b2SetAllocator( b2AllocCallbackFcn* allocFcn, b2FreeCallbackFcn* freeFcn )
++ {
++@@ -134,7 +134,7 @@
++ 		return NULL;
++ 	}
++ 
++-	b2AtomicFetchAddI64( &b2_byteCount, size );
+++	b2AtomicFetchAddInt( &b2_byteCount, size );
++ 
++ 	// Allocation must be a multiple of alignment or risk a seg fault
++ 	// https://en.cppreference.com/w/c/memory/aligned_alloc
++@@ -202,7 +202,7 @@
++ #endif
++ 	}
++ 
++-	b2AtomicFetchAddI64( &b2_byteCount, -(int64_t)size );
+++	b2AtomicFetchAddInt( &b2_byteCount, -size );
++ }
++ 
++ void* b2GrowAlloc( void* oldMem, size_t oldSize, size_t newSize )
++@@ -233,5 +233,5 @@
++ 
++ size_t b2GetByteCount( void )
++ {
++-	return (size_t)b2AtomicLoadI64( &b2_byteCount );
+++	return (size_t)b2AtomicLoadInt( &b2_byteCount );
++ }
++--- box2d/src/physics_world.c	2026-10-30 19:17:55.158679607 +0100
+++++ box2d/src/physics_world.c	2026-10-30 19:18:38.238455477 +0100
++@@ -3651,8 +3651,6 @@
++ 			}
++ 		}
++ 
++-		// Validate the bit population for this graph color
++-		B2_ASSERT( bitCount == b2CountSetBits( &color->bodySet ) );
++ 	}
++ 
++ 	int contactIdCount = b2GetIdCount( &world->contactIdPool );
+--- a/configure.ac	2026-12-16 22:00:48.000000000 +0000
++++ b/configure.ac	2026-12-30 16:54:33.302658717 +0000
+@@ -12277,8 +12277,8 @@
+     BOX2D_VERSION=`$PKG_CONFIG --modversion box2d 2>/dev/null`
+     BOX2D_MAJOR=`echo $BOX2D_VERSION | cut -d"." -f1`
+     BOX2D_MINOR=`echo $BOX2D_VERSION | cut -d"." -f2`
+-    if test "$BOX2D_MAJOR" -eq "2"; then
+-        if test "$BOX2D_MINOR" -eq "4"; then
++    if test "$BOX2D_MAJOR" -eq "3"; then
++        if test "$BOX2D_MINOR" -eq "2"; then
+             _BOX2D_LIB=box2d
+             AC_DEFINE(BOX2D_HEADER,<box2d/box2d.h>)
+         else

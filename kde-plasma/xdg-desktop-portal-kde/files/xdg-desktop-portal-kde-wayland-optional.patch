@@ -1,0 +1,729 @@
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/CMakeLists.txt xdg-desktop-portal-kde-6.8.4/CMakeLists.txt
+--- xdg-desktop-portal-kde-6.8.4/CMakeLists.txt	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/CMakeLists.txt	2026-12-28 20:46:40.587889418 +0000
+@@ -1,3 +1,4 @@
++option(WITH_PIPEWIRE "Build PipeWire screencast backend" ON)
+ cmake_minimum_required(VERSION 3.16)
+ 
+ set(CMAKE_C_STANDARD 99)
+@@ -6,6 +7,12 @@
+ 
+ project(xdg-desktop-portal-kde VERSION ${PROJECT_VERSION})
+ 
++
++option(WITH_WAYLAND "Build Wayland-specific portal components" ON)
++if(WITH_WAYLAND)
++    add_compile_definitions(HAVE_WAYLAND=1)
++endif()
++
+ set(PROJECT_DEP_VERSION "6.8.0")
+ set(QT_MIN_VERSION "6.11.0")
+ set(KF6_MIN_VERSION "6.30.0")
+@@ -39,13 +46,16 @@
+     PrintSupport
+     QuickWidgets
+     Widgets
+-    WaylandClient
+     Quick
+     QuickControls2
+     Qml
+     Test
+ )
+-find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS WaylandClient)
++
++if(WITH_WAYLAND)
++    find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS WaylandClient)
++endif()
++
+ 
+ find_package(Qt6GuiPrivate ${QT_MIN_VERSION} REQUIRED NO_MODULE)
+ find_package(Qt6PrintSupportPrivate ${QT_MIN_VERSION} REQUIRED NO_MODULE)
+@@ -66,18 +76,22 @@
+     Crash
+ )
+ 
+-find_package(KWayland ${PROJECT_DEP_VERSION} REQUIRED)
++if(WITH_WAYLAND)
++    find_package(KWayland ${PROJECT_DEP_VERSION} REQUIRED)
++endif()
+ 
+ ecm_find_qmlmodule(org.kde.iconthemes 1.0)
+-find_package(Wayland 1.15 REQUIRED COMPONENTS Client)
+-find_package(PlasmaWaylandProtocols 1.7.0 REQUIRED)
+-
+-find_package(WaylandProtocols 1.25)
+-set_package_properties(WaylandProtocols PROPERTIES
+-    TYPE REQUIRED
+-    PURPOSE "Collection of Wayland protocols that add functionality not available in the Wayland core protocol"
+-    URL "https://gitlab.freedesktop.org/wayland/wayland-protocols/"
+-)
++if(WITH_WAYLAND)
++    find_package(Wayland 1.15 REQUIRED COMPONENTS Client)
++    find_package(PlasmaWaylandProtocols 1.7.0 REQUIRED)
++
++    find_package(WaylandProtocols 1.25)
++    set_package_properties(WaylandProtocols PROPERTIES
++        TYPE REQUIRED
++        PURPOSE "Collection of Wayland protocols that add functionality not available in the Wayland core protocol"
++        URL "https://gitlab.freedesktop.org/wayland/wayland-protocols/"
++    )
++endif()
+ 
+ find_package(KIOFuse)
+ set_package_properties(KIOFuse PROPERTIES
+@@ -89,12 +103,14 @@
+ add_feature_info(XKB XKB_FOUND "Required for converting keysyms into keycodes")
+ 
+ 
+-find_package(KPipeWire)
+-set_package_properties(KPipeWire PROPERTIES
+-    TYPE REQUIRED
+-)
++if(WITH_PIPEWIRE)
++    find_package(KPipeWire)
++    set_package_properties(KPipeWire PROPERTIES
++        TYPE REQUIRED
++    )
+ 
+-pkg_check_modules(PipeWire REQUIRED IMPORTED_TARGET libpipewire-0.3>=1.0.9)
++    pkg_check_modules(PipeWire REQUIRED IMPORTED_TARGET libpipewire-0.3>=1.0.9)
++endif()
+ 
+ ecm_setup_version(${PROJECT_VERSION}
+     VARIABLE_PREFIX XDPK
+@@ -105,6 +121,9 @@
+ )
+ 
+ add_subdirectory(data)
++if(WITH_PIPEWIRE)
++    add_compile_definitions(HAVE_PIPEWIRE=1)
++endif()
+ add_subdirectory(src)
+ add_subdirectory(autotests)
+ 
+@@ -116,3 +135,4 @@
+ ki18n_install(po)
+ 
+ feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)
++
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/autotests/settingsportaltest.cpp xdg-desktop-portal-kde-6.8.4/autotests/settingsportaltest.cpp
+--- xdg-desktop-portal-kde-6.8.4/autotests/settingsportaltest.cpp	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/autotests/settingsportaltest.cpp	2026-12-29 15:11:43.901839003 +0000
+@@ -74,7 +74,7 @@
+     {
+         auto globals = KSharedConfig::openConfig();
+         globals->group(u"readAll"_s).writeEntry("needsToHave", "oneKey");
+-        globals->sync();
++        globals->syncNow();
+ 
+         // QDBusAbstractAdaptor requires a non-null parent, use this, it will explode in error cases
+         SettingsPortal portal(this, errorCatcher.catcher());
+@@ -111,7 +111,7 @@
+         auto globals = KSharedConfig::openConfig();
+         globals->group(u"Test1"_s).writeEntry("Foo", "Bar");
+         globals->group(u"KDECommunity"_s).writeEntry("is", "awesome");
+-        globals->sync();
++        globals->syncNow();
+ 
+         SettingsPortal portal(this, errorCatcher.catcher());
+ 
+@@ -128,7 +128,7 @@
+     {
+         auto globals = KSharedConfig::openConfig();
+         globals->group(u"General"_s).writeEntry("SettingsPortalTest", "value");
+-        globals->sync();
++        globals->syncNow();
+ 
+         SettingsPortal portal(this, errorCatcher.catcher());
+ 
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/CMakeLists.txt xdg-desktop-portal-kde-6.8.4/src/CMakeLists.txt
+--- xdg-desktop-portal-kde-6.8.4/src/CMakeLists.txt	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/CMakeLists.txt	2026-12-28 21:12:53.521237371 +0000
+@@ -303,15 +303,17 @@
+ 
+ qt_add_dbus_adaptor(xdg_desktop_portal_kde_SRCS org.freedesktop.impl.portal.Session.xml session.h Session)
+ 
+-qt6_generate_wayland_protocol_client_sources(xdg-desktop-portal-kde-internal
+-    PRIVATE_CODE
+-    FILES
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/zkde-screencast-unstable-v1.xml
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/fake-input.xml
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-order-v1.xml
+-        ${Wayland_DATADIR}/wayland.xml
+-        ${WaylandProtocols_DATADIR}/staging/ext-data-control/ext-data-control-v1.xml
+-)
++if(WITH_WAYLAND)
++    qt6_generate_wayland_protocol_client_sources(xdg-desktop-portal-kde-internal
++        PRIVATE_CODE
++        FILES
++            ${PLASMA_WAYLAND_PROTOCOLS_DIR}/zkde-screencast-unstable-v1.xml
++            ${PLASMA_WAYLAND_PROTOCOLS_DIR}/fake-input.xml
++            ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-order-v1.xml
++            ${Wayland_DATADIR}/wayland.xml
++            ${WaylandProtocols_DATADIR}/staging/ext-data-control/ext-data-control-v1.xml
++    )
++endif()
+ 
+ 
+ set_source_files_properties(../data/org.freedesktop.Accounts.User.xml PROPERTIES NO_NAMESPACE TRUE)
+@@ -328,6 +330,28 @@
+ set_source_files_properties(../data/org.freedesktop.impl.portal.PermissionStore.xml PROPERTIES NO_NAMESPACE TRUE INCLUDE "dbushelpers.h")
+ qt_add_dbus_interface(xdg_desktop_portal_kde_SRCS ../data/org.freedesktop.impl.portal.PermissionStore.xml permission_store)
+ 
++# --- modular WITH_WAYLAND=OFF SRCS filter ---
++if(NOT WITH_WAYLAND)
++    list(REMOVE_ITEM xdg_desktop_portal_kde_SRCS
++                clipboard.cpp
++                clipboard.h
++                outputsmodel.cpp
++                outputsmodel.h
++                screencast.cpp
++                screencast.h
++                screencasting.cpp
++                screencasting.h
++                screenchooserdialog.cpp
++                screenchooserdialog.h
++                waylandintegration.cpp
++                waylandintegration_p.h
++        remotedesktop.cpp
++        remotedesktop.h
++        remotedesktopdialog.cpp
++        remotedesktopdialog.h
++        waylandintegration.h
++    )
++endif()
+ target_sources(xdg-desktop-portal-kde-internal PRIVATE ${xdg_desktop_portal_kde_SRCS})
+ 
+ target_link_libraries(xdg-desktop-portal-kde-internal
+@@ -339,7 +363,6 @@
+     Qt::PrintSupport
+     Qt::QuickWidgets
+     Qt::Widgets
+-    Qt::WaylandClient
+     KF6::CoreAddons
+     KF6::ConfigCore
+     KF6::ConfigGui
+@@ -349,18 +372,28 @@
+     KF6::KIOFileWidgets
+     KF6::Notifications
+     KF6::Service
+-    Plasma::KWaylandClient
+     KF6::WidgetsAddons
+     KF6::WindowSystem
+     KF6::IconThemes
+     KF6::StatusNotifierItem
+     KirigamiFilepicker
+-    Wayland::Client
+     PkgConfig::XKB
+-    K::KPipeWireMonitor
+-    PkgConfig::PipeWire
+ )
+ target_link_libraries(xdg-desktop-portal-kde-internal PRIVATE Qt::PrintSupportPrivate Qt::GuiPrivate)
++if(WITH_WAYLAND)
++    target_link_libraries(xdg-desktop-portal-kde-internal PRIVATE
++        Qt::WaylandClient
++        Plasma::KWaylandClient
++        Wayland::Client
++    )
++endif()
++if(WITH_PIPEWIRE)
++    target_compile_definitions(xdg-desktop-portal-kde-internal PRIVATE HAVE_PIPEWIRE=1)
++    target_link_libraries(xdg-desktop-portal-kde-internal PRIVATE
++        K::KPipeWireMonitor
++        PkgConfig::PipeWire
++    )
++endif()
+ 
+ add_executable(xdg-desktop-portal-kde xdg-desktop-portal-kde.cpp)
+ target_link_libraries(xdg-desktop-portal-kde xdg-desktop-portal-kde-internal xdg-desktop-portal-kde-internalplugin Qt::Widgets Qt::DBus KF6::CoreAddons KF6::Crash KF6::I18n)
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/appchooserdialog.cpp xdg-desktop-portal-kde-6.8.4/src/appchooserdialog.cpp
+--- xdg-desktop-portal-kde-6.8.4/src/appchooserdialog.cpp	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/appchooserdialog.cpp	2026-12-28 21:05:35.231233298 +0000
+@@ -28,7 +28,9 @@
+ #include <KIO/MimeTypeFinderJob>
+ #include <KLocalizedString>
+ #include <KSycoca>
++#ifdef HAVE_WAYLAND
+ #include <KWaylandExtras>
++#endif
+ #include <KWindowSystem>
+ 
+ using namespace Qt::StringLiterals;
+@@ -132,13 +134,16 @@
+         QProcess::startDetached(QStringLiteral(KBUILDSYCOCA_EXENAME));
+     }
+ 
++#ifdef HAVE_WAYLAND
+     if (KWindowSystem::isPlatformWayland()) {
+         auto tokenFuture = KWaylandExtras::xdgActivationToken(m_theDialog, m_selectedApplication);
+         tokenFuture.then(this, [this](const QString &token) {
+             m_activationToken = token;
+             accept();
+         });
+-    } else {
++    } else
++#endif
++    {
+         accept();
+     }
+ }
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/background.cpp xdg-desktop-portal-kde-6.8.4/src/background.cpp
+--- xdg-desktop-portal-kde-6.8.4/src/background.cpp	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/background.cpp	2026-12-28 21:14:59.087905206 +0000
+@@ -9,7 +9,9 @@
+ #include "background_debug.h"
+ #include "dbushelpers.h"
+ #include "ksharedconfig.h"
++#ifdef HAVE_WAYLAND
+ #include "waylandintegration.h"
++#endif
+ 
+ #include <QDBusConnection>
+ #include <QDBusMessage>
+@@ -29,7 +31,9 @@
+ #include <KService>
+ #include <KShell>
+ 
++#ifdef HAVE_WAYLAND
+ #include <KWayland/Client/plasmawindowmanagement.h>
++#endif
+ 
+ using namespace Qt::StringLiterals;
+ 
+@@ -37,6 +41,7 @@
+     : QDBusAbstractAdaptor(parent)
+     , m_context(context)
+ {
++#ifdef HAVE_WAYLAND
+     connect(WaylandIntegration::waylandIntegration(), &WaylandIntegration::WaylandIntegration::plasmaWindowManagementInitialized, this, [this]() {
+         connect(WaylandIntegration::plasmaWindowManagement(),
+                 &KWayland::Client::PlasmaWindowManagement::windowCreated,
+@@ -50,6 +55,7 @@
+             addWindow(window);
+         }
+     });
++#endif
+ }
+ 
+ BackgroundPortal::~BackgroundPortal()
+@@ -71,12 +77,14 @@
+     qCDebug(XdgDesktopPortalKdeBackground) << "    app_id: " << app_id;
+     qCDebug(XdgDesktopPortalKdeBackground) << "    name: " << name;
+ 
++#ifdef HAVE_WAYLAND
+     // If KWayland::Client::PlasmaWindowManagement hasn't been created, we would be notified about every
+     // application, which is not what we want. This will be mostly happening on X11 session.
+     if (!WaylandIntegration::plasmaWindowManagement()) {
+         results.insert(QStringLiteral("result"), static_cast<uint>(BackgroundPortal::AllowOnce));
+         return PortalResponse::Success;
+     }
++#endif
+ 
+     QDBusMessage message = m_context->message();
+     auto allow = [message]() {
+@@ -233,6 +241,7 @@
+     return true;
+ }
+ 
++#ifdef HAVE_WAYLAND
+ QString lookUpAppId(KWayland::Client::PlasmaWindow *window)
+ {
+     const QString flatpakInfoPath = u"/proc/"_s + QString::number(window->pid()) + u"/root/.flatpak-info"_s;
+@@ -265,6 +274,7 @@
+ 
+     Q_EMIT RunningApplicationsChanged();
+ }
++#endif
+ 
+ void BackgroundPortal::setActiveWindow(const QString &appId, bool active)
+ {
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/background.h xdg-desktop-portal-kde-6.8.4/src/background.h
+--- xdg-desktop-portal-kde-6.8.4/src/background.h	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/background.h	2026-12-28 21:15:45.331238969 +0000
+@@ -14,13 +14,17 @@
+ #include <QDBusObjectPath>
+ #include <QSet>
+ 
++#ifdef HAVE_WAYLAND
+ namespace KWayland
+ {
+ namespace Client
+ {
++#ifdef HAVE_WAYLAND
+ class PlasmaWindow;
++#endif
+ }
+ }
++#endif
+ 
+ class KNotification;
+ 
+@@ -60,11 +64,15 @@
+     void RunningApplicationsChanged();
+ 
+ private:
++#ifdef HAVE_WAYLAND
+     void addWindow(KWayland::Client::PlasmaWindow *window);
++#endif
+     void setActiveWindow(const QString &appId, bool active);
+ 
+     uint m_notificationCounter = 0;
++#ifdef HAVE_WAYLAND
+     QList<KWayland::Client::PlasmaWindow *> m_windows;
++#endif
+     QVariantMap m_appStates;
+     QSet<QString> m_backgroundAppWarned;
+     QDBusContext *const m_context;
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/clipboard.cpp xdg-desktop-portal-kde-6.8.4/src/clipboard.cpp
+--- xdg-desktop-portal-kde-6.8.4/src/clipboard.cpp	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/clipboard.cpp	2026-12-28 20:04:41.637866007 +0000
+@@ -13,9 +13,13 @@
+ #include "session.h"
+ 
+ #include <QDBusConnection>
++#ifdef HAVE_WAYLAND
+ #include <QWaylandClientExtensionTemplate>
++#endif
+ 
++#ifdef HAVE_WAYLAND
+ #include <qwayland-ext-data-control-v1.h>
++#endif
+ 
+ #include <fcntl.h>
+ #include <unistd.h>
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/desktopportal.cpp xdg-desktop-portal-kde-6.8.4/src/desktopportal.cpp
+--- xdg-desktop-portal-kde-6.8.4/src/desktopportal.cpp	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/desktopportal.cpp	2026-12-28 21:14:59.087905206 +0000
+@@ -17,7 +17,9 @@
+ #include "account.h"
+ #include "appchooser.h"
+ #include "background.h"
++#ifdef HAVE_WAYLAND
+ #include "clipboard.h"
++#endif
+ #include "dynamiclauncher.h"
+ #include "email.h"
+ #include "filechooser.h"
+@@ -25,13 +27,19 @@
+ #include "inhibit.h"
+ #include "inputcapture.h"
+ #include "print.h"
++#ifdef HAVE_WAYLAND
+ #include "remotedesktop.h"
++#endif
++#ifdef HAVE_WAYLAND
+ #include "screencast.h"
++#endif
+ #include "screenshot.h"
+ #include "settings.h"
+ #include "usb.h"
+ #include "wallpaper.h"
++#ifdef HAVE_WAYLAND
+ #include "waylandintegration.h"
++#endif
+ 
+ DesktopPortal::DesktopPortal(QObject *parent)
+     : QObject(parent)
+@@ -54,13 +62,21 @@
+         new GlobalShortcutsPortal(this);
+ 
+         m_background = new BackgroundPortal(this, this);
++#ifdef HAVE_WAYLAND
+         m_screenCast = new ScreenCastPortal(this);
++#endif
++#ifdef HAVE_WAYLAND
+         m_remoteDesktop = new RemoteDesktopPortal(this);
++#endif
+         m_screenshot = new ScreenshotPortal(this);
+         new InputCapturePortal(this);
++#ifdef HAVE_WAYLAND
+         new ClipboardPortal(this);
++#endif
+         new WallpaperPortal(this);
++#ifdef HAVE_WAYLAND
+         WaylandIntegration::init();
++#endif
+     }
+     new UsbPortal(this);
+ 
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/desktopportal.h xdg-desktop-portal-kde-6.8.4/src/desktopportal.h
+--- xdg-desktop-portal-kde-6.8.4/src/desktopportal.h	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/desktopportal.h	2026-12-28 21:05:35.231233298 +0000
+@@ -23,8 +23,12 @@
+ class PrintPortal;
+ class ScreenshotPortal;
+ class SettingsPortal;
++#ifdef HAVE_WAYLAND
+ class ScreenCastPortal;
++#endif
++#ifdef HAVE_WAYLAND
+ class RemoteDesktopPortal;
++#endif
+ class DynamicLauncherPortal;
+ 
+ class DesktopPortal : public QObject, public QDBusContext
+@@ -44,8 +48,12 @@
+     PrintPortal *const m_print;
+     ScreenshotPortal *m_screenshot = nullptr;
+     SettingsPortal *const m_settings;
++#ifdef HAVE_WAYLAND
+     ScreenCastPortal *m_screenCast = nullptr;
++#endif
++#ifdef HAVE_WAYLAND
+     RemoteDesktopPortal *m_remoteDesktop = nullptr;
++#endif
+     DynamicLauncherPortal *const m_dynamicLauncher;
+     QDBusServiceWatcher m_frontendWatcher;
+ };
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/globalshortcuts.cpp xdg-desktop-portal-kde-6.8.4/src/globalshortcuts.cpp
+--- xdg-desktop-portal-kde-6.8.4/src/globalshortcuts.cpp	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/globalshortcuts.cpp	2026-12-29 15:11:43.901839003 +0000
+@@ -377,6 +377,8 @@
+                     }
+                 }
+             });
++    QT_WARNING_PUSH
++    QT_WARNING_DISABLE_DEPRECATED
+     connect(m_component,
+             &KGlobalAccelComponentInterface::globalShortcutPressed,
+             this,
+@@ -397,6 +399,7 @@
+ 
+                 Q_EMIT shortcutDeactivated(actionUnique, timestamp);
+             });
++    QT_WARNING_POP
+ }
+ 
+ GlobalShortcutsSession::~GlobalShortcutsSession() = default;
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/inputcapturedialog.cpp xdg-desktop-portal-kde-6.8.4/src/inputcapturedialog.cpp
+--- xdg-desktop-portal-kde-6.8.4/src/inputcapturedialog.cpp	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/inputcapturedialog.cpp	2026-12-29 15:06:59.208503024 +0000
+@@ -12,7 +12,7 @@
+ using namespace Qt::StringLiterals;
+ 
+ InputCaptureDialog::InputCaptureDialog(const QString &appId,
+-                                       InputCapturePortal::Capabilities capabilities,
++                                       [[maybe_unused]] InputCapturePortal::Capabilities capabilities,
+                                        InputCapturePortal::PersistMode persistence,
+                                        QObject *parent)
+     : QuickDialog(parent)
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/kirigami-filepicker/api/mobilefiledialog.cpp xdg-desktop-portal-kde-6.8.4/src/kirigami-filepicker/api/mobilefiledialog.cpp
+--- xdg-desktop-portal-kde-6.8.4/src/kirigami-filepicker/api/mobilefiledialog.cpp	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/kirigami-filepicker/api/mobilefiledialog.cpp	2026-12-29 15:08:48.918504044 +0000
+@@ -37,7 +37,14 @@
+ 
+     Q_INIT_RESOURCE(filepicker);
+ 
++    #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
++    QT_WARNING_PUSH
++    QT_WARNING_DISABLE_DEPRECATED
++#endif
+     auto *i18nContext = new KLocalizedContext(m_engine);
++#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
++    QT_WARNING_POP
++#endif
+     i18nContext->setTranslationDomain(QStringLiteral(TRANSLATION_DOMAIN));
+     m_engine->rootContext()->setContextObject(i18nContext);
+ 
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/outputsmodel.cpp xdg-desktop-portal-kde-6.8.4/src/outputsmodel.cpp
+--- xdg-desktop-portal-kde-6.8.4/src/outputsmodel.cpp	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/outputsmodel.cpp	2026-12-28 20:04:41.644532672 +0000
+@@ -15,13 +15,17 @@
+ #include <QIcon>
+ #include <QStandardPaths>
+ #include <QTemporaryFile>
++#ifdef HAVE_WAYLAND
+ #include <QWaylandClientExtensionTemplate>
++#endif
+ 
+ #include <algorithm>
+ #include <ranges>
+ 
+ #include "debug.h"
++#ifdef HAVE_WAYLAND
+ #include "qwayland-kde-output-order-v1.h"
++#endif
+ 
+ using namespace Qt::StringLiterals;
+ 
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/region-select/SelectionEditor.cpp xdg-desktop-portal-kde-6.8.4/src/region-select/SelectionEditor.cpp
+--- xdg-desktop-portal-kde-6.8.4/src/region-select/SelectionEditor.cpp	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/region-select/SelectionEditor.cpp	2026-12-29 15:06:59.208503024 +0000
+@@ -144,7 +144,7 @@
+     return d->rect().toRect();
+ }
+ 
+-bool SelectionEditor::eventFilter(QObject *watched, QEvent *event)
++bool SelectionEditor::eventFilter(QObject * /*watched*/, QEvent *event)
+ {
+     switch (event->type()) {
+     case QEvent::KeyPress:
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/screencast.cpp xdg-desktop-portal-kde-6.8.4/src/screencast.cpp
+--- xdg-desktop-portal-kde-6.8.4/src/screencast.cpp	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/screencast.cpp	2026-12-28 20:04:41.647866006 +0000
+@@ -22,8 +22,12 @@
+ #include <KConfigGroup>
+ #include <KLocalizedString>
+ #include <KSharedConfig>
++#ifdef HAVE_WAYLAND
+ #include <KWayland/Client/plasmawindowmanagement.h>
++#endif
++#ifdef HAVE_WAYLAND
+ #include <KWayland/Client/plasmawindowmodel.h>
++#endif
+ #include <MediaMonitor>
+ 
+ #include <QDBusArgument>
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/screencasting.cpp xdg-desktop-portal-kde-6.8.4/src/screencasting.cpp
+--- xdg-desktop-portal-kde-6.8.4/src/screencasting.cpp	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/screencasting.cpp	2026-12-28 20:04:41.651199342 +0000
+@@ -5,13 +5,21 @@
+ */
+ 
+ #include "screencasting.h"
++#ifdef HAVE_WAYLAND
+ #include "qwayland-zkde-screencast-unstable-v1.h"
++#endif
+ #include "screencast.h"
+ #include "screencast_debug.h"
+ 
++#ifdef HAVE_WAYLAND
+ #include <KWayland/Client/output.h>
++#endif
++#ifdef HAVE_WAYLAND
+ #include <KWayland/Client/plasmawindowmanagement.h>
++#endif
++#ifdef HAVE_WAYLAND
+ #include <KWayland/Client/registry.h>
++#endif
+ #include <QDebug>
+ #include <QRect>
+ 
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/screenchooserdialog.cpp xdg-desktop-portal-kde-6.8.4/src/screenchooserdialog.cpp
+--- xdg-desktop-portal-kde-6.8.4/src/screenchooserdialog.cpp	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/screenchooserdialog.cpp	2026-12-28 20:04:41.651199342 +0000
+@@ -13,8 +13,12 @@
+ #include "region-select/SelectionEditor.h"
+ 
+ #include <KLocalizedString>
++#ifdef HAVE_WAYLAND
+ #include <KWayland/Client/plasmawindowmanagement.h>
++#endif
++#ifdef HAVE_WAYLAND
+ #include <KWayland/Client/plasmawindowmodel.h>
++#endif
+ 
+ #include <QCoreApplication>
+ #include <QScreen>
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/session.cpp xdg-desktop-portal-kde-6.8.4/src/session.cpp
+--- xdg-desktop-portal-kde-6.8.4/src/session.cpp	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/session.cpp	2026-12-28 21:31:23.831247692 +0000
+@@ -17,13 +17,17 @@
+ #include <QDBusPendingCall>
+ #include <QDBusPendingCallWatcher>
+ #include <QLoggingCategory>
++#ifdef HAVE_WAYLAND
+ #include <screencast_debug.h>
++#endif
+ 
+ #include <KLocalizedString>
+ #include <KService>
+ #include <KStatusNotifierItem>
+ 
++#ifdef HAVE_WAYLAND
+ #include "remotedesktopdialog.h"
++#endif
+ #include "utils.h"
+ #include <QMenu>
+ 
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/settings.cpp xdg-desktop-portal-kde-6.8.4/src/settings.cpp
+--- xdg-desktop-portal-kde-6.8.4/src/settings.cpp	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/settings.cpp	2026-12-29 15:08:48.918504044 +0000
+@@ -217,7 +217,7 @@
+         : SettingsModule(parent)
+     {
+         qDBusRegisterMetaType<AccentColorArray>();
+-        connect(qGuiApp, &QGuiApplication::paletteChanged, this, &FdoAppearanceSettings::onPaletteChanged);
++        qGuiApp->installEventFilter(this);
+ 
+         m_kdeglobalsWatcher = KConfigWatcher::create(KSharedConfig::openConfig(u"kdeglobals"_s));
+         connect(m_kdeglobalsWatcher.get(), &KConfigWatcher::configChanged, this, &FdoAppearanceSettings::kdeglobalsChanged);
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/utils.cpp xdg-desktop-portal-kde-6.8.4/src/utils.cpp
+--- xdg-desktop-portal-kde-6.8.4/src/utils.cpp	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/utils.cpp	2026-12-28 21:31:23.831247692 +0000
+@@ -1,3 +1,4 @@
++#include <QGuiApplication>
+ /*
+  * SPDX-FileCopyrightText: 2018 Alexander Volkov <a.volkov@rusbitech.ru>
+  *
+@@ -6,7 +7,9 @@
+ 
+ #include "utils.h"
+ 
++#ifdef HAVE_WAYLAND
+ #include "waylandintegration.h"
++#endif
+ 
+ #include <KLocalizedString>
+ #include <KWindowSystem>
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/waylandintegration.cpp xdg-desktop-portal-kde-6.8.4/src/waylandintegration.cpp
+--- xdg-desktop-portal-kde-6.8.4/src/waylandintegration.cpp	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/waylandintegration.cpp	2026-12-28 20:04:41.654532675 +0000
+@@ -10,7 +10,9 @@
+ #include "waylandintegration.h"
+ #include "screencast.h"
+ #include "screencasting.h"
++#ifdef HAVE_WAYLAND
+ #include "wayland-wayland-client-protocol.h"
++#endif
+ #include "waylandintegration_debug.h"
+ #include "waylandintegration_p.h"
+ 
+@@ -26,17 +28,31 @@
+ #include <QScreen>
+ #include <QThread>
+ #include <QTimer>
++#ifdef HAVE_WAYLAND
+ #include <QWaylandClientExtensionTemplate>
++#endif
+ 
+ #include <KLocalizedString>
+ 
+ // KWayland
++#ifdef HAVE_WAYLAND
+ #include <KWayland/Client/connection_thread.h>
++#endif
++#ifdef HAVE_WAYLAND
+ #include <KWayland/Client/event_queue.h>
++#endif
++#ifdef HAVE_WAYLAND
+ #include <KWayland/Client/plasmawindowmanagement.h>
++#endif
++#ifdef HAVE_WAYLAND
+ #include <KWayland/Client/plasmawindowmodel.h>
++#endif
++#ifdef HAVE_WAYLAND
+ #include <KWayland/Client/registry.h>
++#endif
++#ifdef HAVE_WAYLAND
+ #include <KWayland/Client/surface.h>
++#endif
+ 
+ #include <waylandintegration_debug.h>
+ 
+diff '--color=auto' -uPNr -x .clang-format xdg-desktop-portal-kde-6.8.4/src/waylandintegration.h xdg-desktop-portal-kde-6.8.4/src/waylandintegration.h
+--- xdg-desktop-portal-kde-6.8.4/src/waylandintegration.h	2026-12-01 07:48:56.000000000 +0000
++++ xdg-desktop-portal-kde-6.8.4/src/waylandintegration.h	2026-12-28 20:50:02.821224632 +0000
+@@ -17,8 +17,12 @@
+ #include <QSize>
+ #include <QVariant>
+ 
++#ifdef HAVE_WAYLAND
+ #include <KWayland/Client/output.h>
++#endif
++#ifdef HAVE_PIPEWIRE
+ #include <screencasting.h>
++#endif
+ 
+ namespace KWayland
+ {

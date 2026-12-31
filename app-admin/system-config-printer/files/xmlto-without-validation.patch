@@ -1,0 +1,22 @@
+--- a/Makefile.am	2026-12-30 18:31:06.466614080 +0000
++++ b/Makefile.am	2026-12-30 18:31:44.226776370 +0000
+@@ -306,7 +306,7 @@
+ 
+ # The man pages are generated from DocBook XML.
+ .stamp-man-pages-built: $(top_srcdir)/man/system-config-printer.xml
+-	xmlto man -o man $<
++	xmlto --skip-validation man -o man $<
+ 	touch .stamp-man-pages-built
+ 
+ $(man_MANS): .stamp-man-pages-built
+--- a/Makefile.in	2026-12-30 18:30:51.165415003 +0000
++++ b/Makefile.in	2026-12-30 18:31:28.794868689 +0000
+@@ -2014,7 +2014,7 @@
+ 
+ # The man pages are generated from DocBook XML.
+ @XMLTO_TRUE@.stamp-man-pages-built: $(top_srcdir)/man/system-config-printer.xml
+-@XMLTO_TRUE@	xmlto man -o man $<
++@XMLTO_TRUE@	xmlto --skip-validation man -o man $<
+ @XMLTO_TRUE@	touch .stamp-man-pages-built
+ 
+ @XMLTO_TRUE@$(man_MANS): .stamp-man-pages-built

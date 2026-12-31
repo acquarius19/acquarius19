@@ -1,0 +1,77 @@
+diff '--color=auto' -uPNr -x .clang-format kup-6.8.4/daemon/backupjob.cpp kup-6.8.4/daemon/backupjob.cpp
+--- kup-6.8.4/daemon/backupjob.cpp	2026-12-01 07:42:51.000000000 +0000
++++ kup-6.8.4/daemon/backupjob.cpp	2026-12-29 21:19:21.192044014 +0000
+@@ -26,7 +26,11 @@
+     , mKupDaemon(pKupDaemon)
+ {
+     mLogFile.setFileName(mLogFilePath);
+-    mLogFile.open(QIODevice::WriteOnly | QIODevice::Truncate);
++    if (!mLogFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
++        qWarning("Kup: unable to open log file %s: %s",
++                 qPrintable(mLogFile.fileName()),
++                 qPrintable(mLogFile.errorString()));
++    }
+     mLogStream.setDevice(&mLogFile);
+ 
+     // Magic property that tells the job tracker the destination of this job.
+diff '--color=auto' -uPNr -x .clang-format kup-6.8.4/plasmoid/CMakeLists.txt kup-6.8.4/plasmoid/CMakeLists.txt
+--- kup-6.8.4/plasmoid/CMakeLists.txt	2026-12-01 07:42:51.000000000 +0000
++++ kup-6.8.4/plasmoid/CMakeLists.txt	2026-12-29 21:17:40.828709747 +0000
+@@ -48,3 +48,11 @@
+     KF6::KIOFileWidgets
+     KF6::WindowSystem
+ )
++
++option(WITH_WAYLAND "Enable Wayland (KWaylandExtras) support" ON)
++
++if(WITH_WAYLAND)
++    target_compile_definitions(org.kde.kupapplet PRIVATE HAVE_WAYLAND=1)
++else()
++    target_compile_definitions(org.kde.kupapplet PRIVATE HAVE_WAYLAND=0)
++endif()
+diff '--color=auto' -uPNr -x .clang-format kup-6.8.4/plasmoid/planmodel.cpp kup-6.8.4/plasmoid/planmodel.cpp
+--- kup-6.8.4/plasmoid/planmodel.cpp	2026-12-01 07:42:51.000000000 +0000
++++ kup-6.8.4/plasmoid/planmodel.cpp	2026-12-29 21:20:50.145378174 +0000
+@@ -14,7 +14,9 @@
+ #include <KFormat>
+ #include <KIO/OpenUrlJob>
+ #include <KNotificationJobUiDelegate>
++#if HAVE_WAYLAND
+ #include <KWaylandExtras>
++#endif
+ #include <KWindowSystem>
+ 
+ PlanModel::PlanModel(QObject *parent)
+@@ -126,24 +128,28 @@
+ 
+ void PlanModel::purgeBackups(int pIdx)
+ {
++#if HAVE_WAYLAND
+     if (KWindowSystem::isPlatformWayland()) {
+         KWaylandExtras::xdgActivationToken(nullptr, {}).then(this, [this, pIdx](const QString &pToken) {
+             mDaemon.purgeBackups(pIdx + 1, pToken);
+         });
+-    } else {
+-        mDaemon.purgeBackups(pIdx + 1, QString());
++        return;
+     }
++#endif
++    mDaemon.purgeBackups(pIdx + 1, QString());
+ }
+ 
+ void PlanModel::browseBackup(int pIdx)
+ {
++#if HAVE_WAYLAND
+     if (KWindowSystem::isPlatformWayland()) {
+         KWaylandExtras::xdgActivationToken(nullptr, {}).then(this, [this, pIdx](const QString &pToken) {
+             mDaemon.browseBackup(pIdx + 1, pToken);
+         });
+-    } else {
+-        mDaemon.browseBackup(pIdx + 1, QString());
++        return;
+     }
++#endif
++    mDaemon.browseBackup(pIdx + 1, QString());
+ }
+ 
+ void PlanModel::openLogFile(int pIdx)

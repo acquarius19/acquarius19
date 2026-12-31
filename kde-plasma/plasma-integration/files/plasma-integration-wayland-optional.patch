@@ -1,0 +1,351 @@
+diff '--color=auto' -uPNr -x .clang-format plasma-integration-6.8.4/CMakeLists.txt plasma-integration-6.8.4-new/CMakeLists.txt
+--- plasma-integration-6.8.4/CMakeLists.txt	2026-12-01 07:44:55.000000000 +0000
++++ plasma-integration-6.8.4-new/CMakeLists.txt	2026-12-27 22:10:03.800466215 +0000
+@@ -33,8 +33,11 @@
+ include(KDEGitCommitHooks)
+ include(ECMDeprecationSettings)
+ 
+-find_package(Wayland 1.9 REQUIRED Client)
+-find_package(PlasmaWaylandProtocols 1.6.0 CONFIG REQUIRED)
++option(WITH_WAYLAND "Build platformtheme with Wayland support" ON)
++if(WITH_WAYLAND)
++    find_package(Wayland 1.9 REQUIRED Client)
++    find_package(PlasmaWaylandProtocols 1.6.0 CONFIG REQUIRED)
++endif()
+ 
+ option(BUILD_QT5 "Build for Qt5" ON)
+ option(BUILD_QT6 "Build for Qt6" ON)
+diff '--color=auto' -uPNr -x .clang-format plasma-integration-6.8.4/qt5/src/platformtheme/config-platformtheme.h.cmake plasma-integration-6.8.4-new/qt5/src/platformtheme/config-platformtheme.h.cmake
+--- plasma-integration-6.8.4/qt5/src/platformtheme/config-platformtheme.h.cmake	2026-12-01 07:44:55.000000000 +0000
++++ plasma-integration-6.8.4-new/qt5/src/platformtheme/config-platformtheme.h.cmake	2026-12-27 22:10:03.800466215 +0000
+@@ -1 +1,2 @@
++#cmakedefine01 WITH_WAYLAND
+ #cmakedefine01 WITH_X11
+diff '--color=auto' -uPNr -x .clang-format plasma-integration-6.8.4/qt5/src/platformtheme/kdeplatformtheme.cpp plasma-integration-6.8.4-new/qt5/src/platformtheme/kdeplatformtheme.cpp
+--- plasma-integration-6.8.4/qt5/src/platformtheme/kdeplatformtheme.cpp	2026-12-01 07:44:55.000000000 +0000
++++ plasma-integration-6.8.4-new/qt5/src/platformtheme/kdeplatformtheme.cpp	2026-12-27 22:10:03.800466215 +0000
+@@ -14,7 +14,9 @@
+ #include "kdeplatformtheme.h"
+ #include "kfontsettingsdata.h"
+ #include "khintssettings.h"
++#if WITH_WAYLAND
+ #include "kwaylandintegration.h"
++#endif
+ #include "x11integration.h"
+ 
+ #include <QApplication>
+@@ -284,7 +286,9 @@
+ 
+     // explicitly not KWindowSystem::isPlatformWayland to not include the kwin process
+     if (QGuiApplication::platformName() == QLatin1String("wayland")) {
++#if WITH_WAYLAND
+         m_kwaylandIntegration.reset(new KWaylandIntegration(this));
++#endif
+     }
+ 
+ #if WITH_X11
+diff '--color=auto' -uPNr -x .clang-format plasma-integration-6.8.4/qt5/src/platformtheme/kdeplatformtheme.h plasma-integration-6.8.4-new/qt5/src/platformtheme/kdeplatformtheme.h
+--- plasma-integration-6.8.4/qt5/src/platformtheme/kdeplatformtheme.h	2026-12-01 07:44:55.000000000 +0000
++++ plasma-integration-6.8.4-new/qt5/src/platformtheme/kdeplatformtheme.h	2026-12-27 22:17:57.767137288 +0000
+@@ -57,7 +57,9 @@
+ 
+     KHintsSettings *m_hints = nullptr;
+     KFontSettingsData *m_fontsData = nullptr;
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     QScopedPointer<KWaylandIntegration> m_kwaylandIntegration;
++#endif
+     QScopedPointer<X11Integration> m_x11Integration;
+ };
+ 
+diff '--color=auto' -uPNr -x .clang-format plasma-integration-6.8.4/qt6/CMakeLists.txt plasma-integration-6.8.4-new/qt6/CMakeLists.txt
+--- plasma-integration-6.8.4/qt6/CMakeLists.txt	2026-12-01 07:44:55.000000000 +0000
++++ plasma-integration-6.8.4-new/qt6/CMakeLists.txt	2026-12-27 22:10:03.800466215 +0000
+@@ -3,7 +3,11 @@
+ include(KDEInstallDirs6)
+ include(KDECMakeSettings)
+ 
+-find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED Widgets DBus QuickControls2 WaylandClient)
++set(_qt6_comps Widgets DBus QuickControls2)
++if(WITH_WAYLAND)
++    list(APPEND _qt6_comps WaylandClient)
++endif()
++find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED ${_qt6_comps})
+ 
+ find_package(Qt6GuiPrivate ${QT_MIN_VERSION} REQUIRED NO_MODULE)
+ 
+diff '--color=auto' -uPNr -x .clang-format plasma-integration-6.8.4/qt6/autotests/CMakeLists.txt plasma-integration-6.8.4-new/qt6/autotests/CMakeLists.txt
+--- plasma-integration-6.8.4/qt6/autotests/CMakeLists.txt	2026-12-01 07:44:55.000000000 +0000
++++ plasma-integration-6.8.4-new/qt6/autotests/CMakeLists.txt	2026-12-27 22:13:53.783801688 +0000
+@@ -43,13 +43,14 @@
+         KF6::StatusNotifierItem
+         KF6::WindowSystem
+         KF6::GuiAddons
+-        Qt6::WaylandClient
+-        Wayland::Client
+         KF6::ColorScheme
+     )
+     if(WITH_X11)
+         target_link_libraries(${_testname}6 X11::Xcursor XCB::XCB)
+     endif()
++    if(WITH_WAYLAND)
++        target_link_libraries(${_testname}6 Qt6::WaylandClient Wayland::Client)
++    endif()
+ endmacro()
+ 
+ set(dbus_interface)
+@@ -60,11 +61,13 @@
+ )
+ set(wayland_interfaces)
+ 
+-qt6_generate_wayland_protocol_client_sources(kdeplatformtheme_unittest6
+-    PRIVATE_CODE
+-    FILES
+-      ${PLASMA_WAYLAND_PROTOCOLS_DIR}/server-decoration-palette.xml
+-)
++if(WITH_WAYLAND)
++    qt6_generate_wayland_protocol_client_sources(kdeplatformtheme_unittest6
++        PRIVATE_CODE
++        FILES
++          ${PLASMA_WAYLAND_PROTOCOLS_DIR}/server-decoration-palette.xml
++    )
++endif()
+ 
+ target_sources(kdeplatformtheme_unittest6 PRIVATE
+   ../src/platformtheme/kdeplatformtheme.cpp ../src/platformtheme/kdeplatformtheme.h
+@@ -75,14 +78,12 @@
+   ../src/platformtheme/kdeplatformcolordialoghelper.cpp ../src/platformtheme/kdeplatformcolordialoghelper.h
+   ../src/platformtheme/kdeplatformfiledialogbase.cpp
+   ../src/platformtheme/kdeplatformsystemtrayicon.cpp ../src/platformtheme/kdeplatformsystemtrayicon.h
+-  ../src/platformtheme/kwaylandintegration.cpp ../src/platformtheme/kwaylandintegration.h
+   ../src/platformtheme/qxdgdesktopportalfiledialog.cpp
+   ../src/platformtheme/qdbusmenubarwrapper.h
+   ../src/platformtheme/kiodelegate.cpp
+   ../src/platformtheme/kioopenwith.cpp
+   ../src/platformtheme/kioopenwithxdp.cpp
+   ${dbus_interface}
+-  ${wayland_interfaces}
+ )
+ # TODO KF6 Port D-Bus menu support
+ target_compile_definitions(kdeplatformtheme_unittest6 PRIVATE -DKF6_TODO_DBUS_MENUBAR)
+@@ -93,6 +94,13 @@
+   )
+ endif()
+ 
++if(WITH_WAYLAND)
++  target_sources(kdeplatformtheme_unittest6 PRIVATE
++    ../src/platformtheme/kwaylandintegration.cpp ../src/platformtheme/kwaylandintegration.h
++    ${wayland_interfaces}
++  )
++endif()
++
+ frameworkintegration_tests(
+   kfontsettingsdata_unittest
+   ../src/platformtheme/kfontsettingsdata.cpp ../src/platformtheme/kfontsettingsdata.h
+diff '--color=auto' -uPNr -x .clang-format plasma-integration-6.8.4/qt6/autotests/kfiledialog_unittest.cpp plasma-integration-6.8.4-new/qt6/autotests/kfiledialog_unittest.cpp
+--- plasma-integration-6.8.4/qt6/autotests/kfiledialog_unittest.cpp	2026-12-01 07:44:55.000000000 +0000
++++ plasma-integration-6.8.4-new/qt6/autotests/kfiledialog_unittest.cpp	2026-12-29 16:07:48.008536937 +0000
+@@ -132,7 +132,7 @@
+     {
+         QTemporaryFile tempFile(m_tempDir.path() + "/kfiledialogtest_XXXXXX");
+         tempFile.setAutoRemove(true);
+-        tempFile.open();
++        QVERIFY(tempFile.open());
+         QString tempName = tempFile.fileName();
+         QUrl url = QUrl::fromLocalFile(tempName);
+         int idx = tempName.lastIndexOf('/');
+@@ -150,7 +150,7 @@
+     {
+         QObject lambdaGuard;
+         QTemporaryFile tempFile(m_tempDir.path() + "/kfiledialogtest_XXXXXX");
+-        tempFile.open();
++        QVERIFY(tempFile.open());
+         const QString tempName = tempFile.fileName();
+         const QUrl url = QUrl::fromLocalFile(tempName);
+ 
+@@ -159,9 +159,12 @@
+         // to the QFileDialog object, so instead we hook to a signal
+         KFileWidget::OperationMode saveFileOperationMode = KFileWidget::Other;
+         connect(qApp, &QGuiApplication::focusWindowChanged, &lambdaGuard, [&saveFileOperationMode] {
+-            KFileWidget *fileWidget = findFileWidget();
+-            saveFileOperationMode = fileWidget->operationMode();
+-            qApp->activeWindow()->close();
++            if (KFileWidget *fileWidget = findFileWidget()) {
++                saveFileOperationMode = fileWidget->operationMode();
++            }
++            if (QWidget *win = qApp->activeWindow()) {
++                win->close();
++            }
+         });
+ 
+         QFileDialog::getSaveFileUrl(nullptr, QString(), url);
+@@ -277,6 +280,7 @@
+         QFETCH(QFileDialog::FileMode, qtFileMode);
+         QFETCH(KFile::Modes, kdeFileMode);
+         QFETCH(bool, usingDirDialog);
++        Q_UNUSED(usingDirDialog);
+         QFileDialog dialog;
+         dialog.setFileMode(qtFileMode);
+         dialog.show();
+@@ -303,7 +307,7 @@
+ 
+         QTemporaryFile tempFile(m_tempDir.path() + "/kfiledialogtest_XXXXXX");
+         tempFile.setAutoRemove(true);
+-        tempFile.open();
++        QVERIFY(tempFile.open());
+         QString tempName = tempFile.fileName();
+         tempFile.close();
+         int idx = tempName.lastIndexOf('/');
+diff '--color=auto' -uPNr -x .clang-format plasma-integration-6.8.4/qt6/src/platformtheme/CMakeLists.txt plasma-integration-6.8.4-new/qt6/src/platformtheme/CMakeLists.txt
+--- plasma-integration-6.8.4/qt6/src/platformtheme/CMakeLists.txt	2026-12-01 07:44:55.000000000 +0000
++++ plasma-integration-6.8.4-new/qt6/src/platformtheme/CMakeLists.txt	2026-12-27 22:10:03.800466215 +0000
+@@ -9,7 +9,6 @@
+     kdeplatformmessagedialoghelper.cpp kdeplatformmessagedialoghelper.h
+     kdeplatformcolordialoghelper.cpp kdeplatformcolordialoghelper.h
+     kdeplatformsystemtrayicon.cpp kdeplatformsystemtrayicon.h
+-    kwaylandintegration.cpp kwaylandintegration.h
+     main.cpp
+     qxdgdesktopportalfiledialog.cpp
+     qtquickrenderersettings.cpp
+@@ -32,11 +31,13 @@
+ # TODO KF6 Port D-Bus menu support
+ target_compile_definitions(KDEPlasmaPlatformTheme6 PRIVATE -DKF6_TODO_DBUS_MENUBAR)
+ 
+-qt6_generate_wayland_protocol_client_sources(KDEPlasmaPlatformTheme6
+-    PRIVATE_CODE
+-    FILES
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/server-decoration-palette.xml
+-)
++if(WITH_WAYLAND)
++    qt6_generate_wayland_protocol_client_sources(KDEPlasmaPlatformTheme6
++        PRIVATE_CODE
++        FILES
++            ${PLASMA_WAYLAND_PROTOCOLS_DIR}/server-decoration-palette.xml
++    )
++endif()
+ 
+ target_sources(KDEPlasmaPlatformTheme6 PRIVATE ${platformtheme_SRCS})
+ 
+@@ -58,8 +59,6 @@
+         KF6::Notifications
+         KF6::WindowSystem
+         KF6::GuiAddons
+-        Qt6::WaylandClient
+-        Wayland::Client
+ )
+ 
+ target_link_libraries(KDEPlasmaPlatformTheme6 PRIVATE KF6::ColorScheme)
+@@ -68,5 +67,10 @@
+     target_link_libraries(KDEPlasmaPlatformTheme6 PRIVATE X11::Xcursor XCB::XCB)
+ endif()
+ 
++if(WITH_WAYLAND)
++    target_sources(KDEPlasmaPlatformTheme6 PRIVATE kwaylandintegration.cpp kwaylandintegration.h)
++    target_link_libraries(KDEPlasmaPlatformTheme6 PRIVATE Qt6::WaylandClient Wayland::Client)
++endif()
++
+ set_target_properties(KDEPlasmaPlatformTheme6 PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/platformthemes/")
+ install(TARGETS KDEPlasmaPlatformTheme6 DESTINATION ${KDE_INSTALL_QTPLUGINDIR}/platformthemes)
+diff '--color=auto' -uPNr -x .clang-format plasma-integration-6.8.4/qt6/src/platformtheme/config-platformtheme.h.cmake plasma-integration-6.8.4-new/qt6/src/platformtheme/config-platformtheme.h.cmake
+--- plasma-integration-6.8.4/qt6/src/platformtheme/config-platformtheme.h.cmake	2026-12-01 07:44:55.000000000 +0000
++++ plasma-integration-6.8.4-new/qt6/src/platformtheme/config-platformtheme.h.cmake	2026-12-27 22:10:03.800466215 +0000
+@@ -1 +1,2 @@
++#cmakedefine01 WITH_WAYLAND
+ #cmakedefine01 WITH_X11
+diff '--color=auto' -uPNr -x .clang-format plasma-integration-6.8.4/qt6/src/platformtheme/kdeplatformsystemtrayicon.cpp plasma-integration-6.8.4-new/qt6/src/platformtheme/kdeplatformsystemtrayicon.cpp
+--- plasma-integration-6.8.4/qt6/src/platformtheme/kdeplatformsystemtrayicon.cpp	2026-12-01 07:44:55.000000000 +0000
++++ plasma-integration-6.8.4-new/qt6/src/platformtheme/kdeplatformsystemtrayicon.cpp	2026-12-29 16:01:35.088533472 +0000
+@@ -9,6 +9,7 @@
+ #include <QApplication>
+ #include <QIcon>
+ #include <QMenu>
++#include <QMetaType>
+ #include <QRect>
+ #include <kstatusnotifieritem.h>
+ 
+@@ -16,9 +17,9 @@
+ 
+ SystemTrayMenu::SystemTrayMenu()
+     : QPlatformMenu()
+-    , m_enabled(QVariant::Bool)
+-    , m_visible(QVariant::Bool)
+-    , m_separatorsCollapsible(QVariant::Bool)
++    , m_enabled(QMetaType::fromType<bool>())
++    , m_visible(QMetaType::fromType<bool>())
++    , m_separatorsCollapsible(QMetaType::fromType<bool>())
+     , m_tag(0)
+ {
+ }
+diff '--color=auto' -uPNr -x .clang-format plasma-integration-6.8.4/qt6/src/platformtheme/kdeplatformtheme.cpp plasma-integration-6.8.4-new/qt6/src/platformtheme/kdeplatformtheme.cpp
+--- plasma-integration-6.8.4/qt6/src/platformtheme/kdeplatformtheme.cpp	2026-12-01 07:44:55.000000000 +0000
++++ plasma-integration-6.8.4-new/qt6/src/platformtheme/kdeplatformtheme.cpp	2026-12-29 16:03:32.588534564 +0000
+@@ -17,7 +17,9 @@
+ #include "kfontsettingsdata.h"
+ #include "khintssettings.h"
+ #include "kiodelegate.h"
++#if WITH_WAYLAND
+ #include "kwaylandintegration.h"
++#endif
+ #include "x11integration.h"
+ 
+ #include <QApplication>
+@@ -54,7 +56,9 @@
+ 
+     // explicitly not KWindowSystem::isPlatformWayland to not include the kwin process
+     if (QGuiApplication::platformName() == QLatin1String("wayland")) {
++#if WITH_WAYLAND
+         m_kwaylandIntegration.reset(new KWaylandIntegration(this));
++#endif
+     }
+ 
+ #if WITH_X11
+@@ -346,6 +350,7 @@
+             creatingColorDialog = false;
+             return dialog;
+         }
++        [[fallthrough]];
+     case QPlatformTheme::FontDialog:
+     default:
+         return nullptr;
+@@ -431,4 +436,3 @@
+     return false;
+ }
+ 
+-#include "kdeplatformtheme.moc"
+diff '--color=auto' -uPNr -x .clang-format plasma-integration-6.8.4/qt6/src/platformtheme/kdeplatformtheme.h plasma-integration-6.8.4-new/qt6/src/platformtheme/kdeplatformtheme.h
+--- plasma-integration-6.8.4/qt6/src/platformtheme/kdeplatformtheme.h	2026-12-01 07:44:55.000000000 +0000
++++ plasma-integration-6.8.4-new/qt6/src/platformtheme/kdeplatformtheme.h	2026-12-27 22:17:57.767137288 +0000
+@@ -62,7 +62,9 @@
+ 
+     KHintsSettings *m_hints = nullptr;
+     KFontSettingsData *m_fontsData = nullptr;
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     QScopedPointer<KWaylandIntegration> m_kwaylandIntegration;
++#endif
+     QScopedPointer<X11Integration> m_x11Integration;
+ };
+ 
+diff '--color=auto' -uPNr -x .clang-format plasma-integration-6.8.4/qt6/src/platformtheme/khintssettings.cpp plasma-integration-6.8.4-new/qt6/src/platformtheme/khintssettings.cpp
+--- plasma-integration-6.8.4/qt6/src/platformtheme/khintssettings.cpp	2026-12-01 07:44:55.000000000 +0000
++++ plasma-integration-6.8.4-new/qt6/src/platformtheme/khintssettings.cpp	2026-12-29 16:03:32.588534564 +0000
+@@ -247,10 +247,6 @@
+         if (qobject_cast<QApplication *>(QCoreApplication::instance())) {
+             QPalette palette = *m_palettes[QPlatformTheme::SystemPalette];
+             QApplication::setPalette(palette);
+-            // QTBUG QGuiApplication::paletteChanged() signal is only emitted by QGuiApplication
+-            // so things like SystemPalette QtQuick item that use it won't notice a palette
+-            // change when a QApplication which causes e.g. QML System Settings modules to not update
+-            Q_EMIT qApp->paletteChanged(palette);
+         } else if (qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
+             QGuiApplication::setPalette(*m_palettes[QPlatformTheme::SystemPalette]);
+         }
+@@ -430,7 +426,9 @@
+     if (mUsePortal && mKdeGlobalsPortal.contains(QStringLiteral("org.kde.kdeglobals.Colors:View"))) {
+         // Construct a temporary KConfig file containing color setting so we can create a KColorScheme from it
+         QTemporaryFile file;
+-        file.open();
++        if (!file.open()) {
++            return;
++        }
+ 
+         KSharedConfigPtr tempConfig = KSharedConfig::openConfig(file.fileName(), KConfig::SimpleConfig);
+         for (auto groupIt = mKdeGlobalsPortal.constBegin(); groupIt != mKdeGlobalsPortal.constEnd(); ++groupIt) {

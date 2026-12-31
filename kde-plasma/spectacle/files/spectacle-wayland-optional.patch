@@ -1,0 +1,381 @@
+diff '--color=auto' -uPNr -x .git -x .clang-format -x '*.bak' -x '*.wayland-bak' spectacle-6.8.4/CMakeLists.txt spectacle-6.8.4-new/CMakeLists.txt
+--- spectacle-6.8.4/CMakeLists.txt	2026-12-01 07:48:45.000000000 +0000
++++ spectacle-6.8.4-new/CMakeLists.txt	2026-12-26 14:10:35.732938391 +0000
+@@ -52,11 +52,18 @@
+         DBus
+         PrintSupport
+         Test
+-        WaylandClient
+         Multimedia
+ )
+ find_package(Qt6GuiPrivate ${QT_MIN_VERSION} REQUIRED NO_MODULE)
+ 
++# --- optional Qt6 WaylandClient (patched) ---
++find_package(Qt6 ${QT_MIN_VERSION} CONFIG OPTIONAL_COMPONENTS WaylandClient)
++set(HAVE_QT6_WAYLANDCLIENT FALSE)
++if(TARGET Qt6::WaylandClient AND Wayland_FOUND AND PlasmaWaylandProtocols_FOUND)
++    set(HAVE_QT6_WAYLANDCLIENT TRUE)
++endif()
++add_compile_definitions(HAVE_QT6_WAYLANDCLIENT=$<BOOL:${HAVE_QT6_WAYLANDCLIENT}>)
++
+ qt_policy(SET QTP0001 NEW)
+ 
+ find_package(
+@@ -81,9 +88,15 @@
+     message(SEND_ERROR "Prison built without required PrisonScanner component")
+ endif()
+ 
+-find_package(Wayland REQUIRED COMPONENTS Client)
+-find_package(PlasmaWaylandProtocols REQUIRED)
+-find_package(LayerShellQt REQUIRED)
++find_package(Wayland  COMPONENTS Client)
++set(HAVE_WAYLAND ${Wayland_FOUND})
++add_compile_definitions(HAVE_WAYLAND=$<BOOL:${HAVE_WAYLAND}>)
++find_package(PlasmaWaylandProtocols OPTIONAL)
++set(HAVE_PLASMA_WAYLAND_PROTOCOLS ${PlasmaWaylandProtocols_FOUND})
++add_compile_definitions(HAVE_PLASMA_WAYLAND_PROTOCOLS=$<BOOL:${HAVE_PLASMA_WAYLAND_PROTOCOLS}>)
++find_package(LayerShellQt OPTIONAL)
++set(HAVE_LAYER_SHELL_QT ${LayerShellQt_FOUND})
++add_compile_definitions(HAVE_LAYER_SHELL_QT=$<BOOL:${HAVE_LAYER_SHELL_QT}>)
+ find_package(KPipeWire)
+ find_package(PkgConfig REQUIRED)
+ 
+diff '--color=auto' -uPNr -x .git -x .clang-format -x '*.bak' -x '*.wayland-bak' spectacle-6.8.4/kconf_update/spectacle-24.02.0-change_placeholder_format.cpp spectacle-6.8.4-new/kconf_update/spectacle-24.02.0-change_placeholder_format.cpp
+--- spectacle-6.8.4/kconf_update/spectacle-24.02.0-change_placeholder_format.cpp	2026-12-01 07:48:45.000000000 +0000
++++ spectacle-6.8.4-new/kconf_update/spectacle-24.02.0-change_placeholder_format.cpp	2026-12-26 15:04:07.526187457 +0000
+@@ -64,5 +64,5 @@
+         videoSaveGroup.writeEntry("videoFilenameTemplate", changedFormat(value));
+     }
+ 
+-    return spectaclerc->sync() ? 0 : 1;
++    return spectaclerc->syncNow() ? 0 : 1;
+ }
+diff '--color=auto' -uPNr -x .git -x .clang-format -x '*.bak' -x '*.wayland-bak' spectacle-6.8.4/kconf_update/spectacle-24.02.0-keep_old_filename_templates.cpp spectacle-6.8.4-new/kconf_update/spectacle-24.02.0-keep_old_filename_templates.cpp
+--- spectacle-6.8.4/kconf_update/spectacle-24.02.0-keep_old_filename_templates.cpp	2026-12-01 07:48:45.000000000 +0000
++++ spectacle-6.8.4-new/kconf_update/spectacle-24.02.0-keep_old_filename_templates.cpp	2026-12-26 15:04:07.526187457 +0000
+@@ -29,5 +29,5 @@
+         videoSaveGroup.writeEntry("videoFilenameTemplate", "Screencast_<yyyy><MM><dd>_<HH><mm><ss>");
+     }
+ 
+-    return spectaclerc->sync() ? 0 : 1;
++    return spectaclerc->syncNow() ? 0 : 1;
+ }
+diff '--color=auto' -uPNr -x .git -x .clang-format -x '*.bak' -x '*.wayland-bak' spectacle-6.8.4/kconf_update/spectacle-24.02.0-keep_old_save_location.cpp spectacle-6.8.4-new/kconf_update/spectacle-24.02.0-keep_old_save_location.cpp
+--- spectacle-6.8.4/kconf_update/spectacle-24.02.0-keep_old_save_location.cpp	2026-12-01 07:48:45.000000000 +0000
++++ spectacle-6.8.4-new/kconf_update/spectacle-24.02.0-keep_old_save_location.cpp	2026-12-26 15:04:07.526187457 +0000
+@@ -32,5 +32,5 @@
+         videoSaveGroup.writeEntry("videoSaveLocation", url);
+     }
+ 
+-    return spectaclerc->sync() ? 0 : 1;
++    return spectaclerc->syncNow() ? 0 : 1;
+ }
+diff '--color=auto' -uPNr -x .git -x .clang-format -x '*.bak' -x '*.wayland-bak' spectacle-6.8.4/kconf_update/spectacle-24.02.0-rename_settings.cpp spectacle-6.8.4-new/kconf_update/spectacle-24.02.0-rename_settings.cpp
+--- spectacle-6.8.4/kconf_update/spectacle-24.02.0-rename_settings.cpp	2026-12-01 07:48:45.000000000 +0000
++++ spectacle-6.8.4-new/kconf_update/spectacle-24.02.0-rename_settings.cpp	2026-12-26 15:04:07.526187457 +0000
+@@ -47,5 +47,5 @@
+     auto videoSave = spectaclerc->group(QStringLiteral("VideoSave"));
+     replaceEntryKeys(videoSave, {{"videoFilenameFormat", "videoFilenameTemplate"}});
+ 
+-    return spectaclerc->sync() ? 0 : 1;
++    return spectaclerc->syncNow() ? 0 : 1;
+ }
+diff '--color=auto' -uPNr -x .git -x .clang-format -x '*.bak' -x '*.wayland-bak' spectacle-6.8.4/kconf_update/spectacle-24.02.0-video_format.cpp spectacle-6.8.4-new/kconf_update/spectacle-24.02.0-video_format.cpp
+--- spectacle-6.8.4/kconf_update/spectacle-24.02.0-video_format.cpp	2026-12-01 07:48:45.000000000 +0000
++++ spectacle-6.8.4-new/kconf_update/spectacle-24.02.0-video_format.cpp	2026-12-26 15:04:07.526187457 +0000
+@@ -37,5 +37,5 @@
+     };
+     replaceEntryKeys(imageSaveGroup, oldNewMap);
+ 
+-    return spectaclerc->sync() ? 0 : 1;
++    return spectaclerc->syncNow() ? 0 : 1;
+ }
+diff '--color=auto' -uPNr -x .git -x .clang-format -x '*.bak' -x '*.wayland-bak' spectacle-6.8.4/src/CMakeLists.txt spectacle-6.8.4-new/src/CMakeLists.txt
+--- spectacle-6.8.4/src/CMakeLists.txt	2026-12-01 07:48:45.000000000 +0000
++++ spectacle-6.8.4-new/src/CMakeLists.txt	2026-12-26 14:12:37.552935186 +0000
+@@ -77,11 +77,13 @@
+     target_link_libraries(spectacle PRIVATE Qt6::GuiPrivate) # Gui/private/qtx11extras_p.h
+ endif()
+ 
+-qt6_generate_wayland_protocol_client_sources(spectacle
+-    PRIVATE_CODE
+-    FILES
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/zkde-screencast-unstable-v1.xml
+-)
++if(HAVE_QT6_WAYLANDCLIENT)
++    qt6_generate_wayland_protocol_client_sources(spectacle
++        PRIVATE_CODE
++        FILES
++            ${PLASMA_WAYLAND_PROTOCOLS_DIR}/zkde-screencast-unstable-v1.xml
++    )
++endif()
+ 
+ if(PURPOSE_FOUND)
+     target_link_libraries(spectacle PRIVATE KF6::PurposeWidgets)
+@@ -105,7 +107,7 @@
+     Qt::QuickControls2
+     Qt::QuickTemplates2
+     Qt::GuiPrivate
+-    Qt::WaylandClient
++    $<$<BOOL:${HAVE_QT6_WAYLANDCLIENT}>:$<$<AND:$<BOOL:${WITH_WAYLAND}>,$<TARGET_EXISTS:Qt6::WaylandClient>>:Qt6::WaylandClient>>
+     KF6::CoreAddons
+     KF6::DBusAddons
+     KF6::WidgetsAddons
+@@ -123,8 +125,8 @@
+     KF6::Crash
+     KF6::I18nQml
+     K::KPipeWireRecord
+-    Wayland::Client
+-    LayerShellQt::Interface
++    $<$<AND:$<BOOL:${WITH_WAYLAND}>,$<TARGET_EXISTS:Wayland::Client>>:Wayland::Client>
++    $<$<AND:$<BOOL:${WITH_WAYLAND}>,$<TARGET_EXISTS:LayerShellQt::Interface>>:LayerShellQt::Interface>
+     KQuickImageEditor
+     PkgConfig::TESSERACT
+ )
+diff '--color=auto' -uPNr -x .git -x .clang-format -x '*.bak' -x '*.wayland-bak' spectacle-6.8.4/src/CaptureModeModel.cpp spectacle-6.8.4-new/src/CaptureModeModel.cpp
+--- spectacle-6.8.4/src/CaptureModeModel.cpp	2026-12-01 07:48:45.000000000 +0000
++++ spectacle-6.8.4-new/src/CaptureModeModel.cpp	2026-12-26 14:17:39.022927281 +0000
+@@ -167,7 +167,11 @@
+     case CaptureMode::ActiveWindow:
+         return i18nc("@action in capture mode section", "Active Window");
+     case CaptureMode::WindowUnderCursor: {
++        #if HAVE_QT6_WAYLANDCLIENT
+         auto wayland = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
++        #else
++        constexpr std::nullptr_t wayland = nullptr;
++        #endif
+         return wayland ? i18nc("@action in capture mode section", "Select Window") : i18nc("@action in capture mode section", "Window Under Cursor");
+     }
+     case CaptureMode::AllScreens:
+diff '--color=auto' -uPNr -x .git -x .clang-format -x '*.bak' -x '*.wayland-bak' spectacle-6.8.4/src/Gui/CaptureWindow.cpp spectacle-6.8.4-new/src/Gui/CaptureWindow.cpp
+--- spectacle-6.8.4/src/Gui/CaptureWindow.cpp	2026-12-01 07:48:45.000000000 +0000
++++ spectacle-6.8.4-new/src/Gui/CaptureWindow.cpp	2026-12-26 15:06:06.432851019 +0000
+@@ -11,7 +11,9 @@
+ #include "Gui/SelectionEditor.h"
+ #include "SpectacleCore.h"
+ 
++#if HAVE_QT6_WAYLANDCLIENT
+ #include <KWaylandExtras>
++#endif
+ 
+ #include <QApplication>
+ #include <QClipboard>
+@@ -42,12 +44,14 @@
+         Qt::Window, // the default window flag
+         Qt::FramelessWindowHint,
+         Qt::NoDropShadowWindowHint,
+-        Qt::MaximizeUsingFullscreenGeometryHint // also use the areas where system UIs are
++        Qt::ExpandedClientAreaHint // also use the areas where system UIs are
+     });
+ 
+     setWindowStates(Qt::WindowFullScreen);
++#if HAVE_QT6_WAYLANDCLIENT
+ 
+     KWaylandExtras::setXdgToplevelTag(this, QStringLiteral("region-editor"));
++#endif
+ 
+     this->setColor(Qt::transparent);
+ 
+@@ -123,6 +127,7 @@
+ 
+ void CaptureWindow::setMode(CaptureWindow::Mode mode)
+ {
++    Q_UNUSED(mode)
+     syncGeometryWithScreen();
+     QVariantMap initialProperties = {// Set the parent in initialProperties to avoid having
+                                      // the parent and window be null in Component.onCompleted
+diff '--color=auto' -uPNr -x .git -x .clang-format -x '*.bak' -x '*.wayland-bak' spectacle-6.8.4/src/Gui/SettingsDialog/SettingsUtils.h spectacle-6.8.4-new/src/Gui/SettingsDialog/SettingsUtils.h
+--- spectacle-6.8.4/src/Gui/SettingsDialog/SettingsUtils.h	2026-12-01 07:48:45.000000000 +0000
++++ spectacle-6.8.4-new/src/Gui/SettingsDialog/SettingsUtils.h	2026-12-26 15:04:07.526187457 +0000
+@@ -23,7 +23,7 @@
+     if (entry.isEmpty()) {
+         entry = localizedDefault;
+         group.writeEntry(entryName, entry);
+-        config->sync();
++        config->syncNow();
+     }
+     return entry;
+ }
+diff '--color=auto' -uPNr -x .git -x .clang-format -x '*.bak' -x '*.wayland-bak' spectacle-6.8.4/src/Platforms/ImagePlatformXcb.cpp spectacle-6.8.4-new/src/Platforms/ImagePlatformXcb.cpp
+--- spectacle-6.8.4/src/Platforms/ImagePlatformXcb.cpp	2026-12-01 07:48:45.000000000 +0000
++++ spectacle-6.8.4-new/src/Platforms/ImagePlatformXcb.cpp	2026-12-26 15:14:22.576171314 +0000
+@@ -561,12 +561,12 @@
+     Q_EMIT newScreenshotTaken(image);
+ }
+ 
+-void ImagePlatformXcb::grabActiveWindow(bool includePointer, bool includeDecorations, bool includeShadow)
++void ImagePlatformXcb::grabActiveWindow(bool includePointer, bool includeDecorations, [[maybe_unused]] bool includeShadow)
+ {
+     grabApplicationWindow(KX11Extras::activeWindow(), includePointer, includeDecorations);
+ }
+ 
+-void ImagePlatformXcb::grabWindowUnderCursor(bool includePointer, bool includeDecorations, bool includeShadow)
++void ImagePlatformXcb::grabWindowUnderCursor(bool includePointer, bool includeDecorations, [[maybe_unused]] bool includeShadow)
+ {
+     grabApplicationWindow(getWindowUnderCursor(), includePointer, includeDecorations);
+ }
+diff '--color=auto' -uPNr -x .git -x .clang-format -x '*.bak' -x '*.wayland-bak' spectacle-6.8.4/src/Platforms/VideoPlatformWayland.cpp spectacle-6.8.4-new/src/Platforms/VideoPlatformWayland.cpp
+--- spectacle-6.8.4/src/Platforms/VideoPlatformWayland.cpp	2026-12-01 07:48:45.000000000 +0000
++++ spectacle-6.8.4-new/src/Platforms/VideoPlatformWayland.cpp	2026-12-26 15:11:15.889509550 +0000
+@@ -256,6 +256,10 @@
+         }
+ 
+         m_recorder->setMaxPendingFrames(availableFrames(m_frameBytes));
++#if defined(__GNUC__)
++#pragma GCC diagnostic push
++#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
++#endif
+         m_recorder->setNodeId(0);
+ 
+         Q_ASSERT(stream);
+@@ -330,6 +334,10 @@
+         if (m_recorder->nodeId() != 0) {
+             m_recorder->start();
+         }
++#if defined(__GNUC__)
++#pragma GCC diagnostic pop
++#endif
++
+ 
+         connect(m_recorder.get(), &PipeWireRecord::stateChanged, this, [this, recordingMode] {
+             if (m_recorder->state() == PipeWireRecord::Idle) {
+diff '--color=auto' -uPNr -x .git -x .clang-format -x '*.bak' -x '*.wayland-bak' spectacle-6.8.4/src/Platforms/screencasting.cpp spectacle-6.8.4-new/src/Platforms/screencasting.cpp
+--- spectacle-6.8.4/src/Platforms/screencasting.cpp	2026-12-01 07:48:45.000000000 +0000
++++ spectacle-6.8.4-new/src/Platforms/screencasting.cpp	2026-12-26 14:19:50.932923815 +0000
+@@ -5,6 +5,7 @@
+ */
+ 
+ #include "screencasting.h"
++#if HAVE_QT6_WAYLANDCLIENT
+ #include "qwayland-zkde-screencast-unstable-v1.h"
+ #include <QDebug>
+ #include <QGuiApplication>
+@@ -146,5 +147,69 @@
+ {
+     d.reset(nullptr);
+ }
++#else
++
++class ScreencastingStreamPrivate
++{
++public:
++    quint32 m_nodeId = 0;
++};
++
++ScreencastingStream::ScreencastingStream(QObject *parent)
++    : QObject(parent)
++    , d(new ScreencastingStreamPrivate)
++{
++}
++
++ScreencastingStream::~ScreencastingStream() = default;
++
++quint32 ScreencastingStream::nodeId() const
++{
++    return d->m_nodeId;
++}
++
++class ScreencastingPrivate
++{
++};
++
++Screencasting::Screencasting(QObject *parent)
++    : QObject(parent)
++    , d(new ScreencastingPrivate)
++{
++}
++
++Screencasting::~Screencasting() = default;
++
++ScreencastingStream *Screencasting::createOutputStream(QScreen *, CursorMode)
++{
++    return nullptr;
++}
++
++ScreencastingStream *Screencasting::createRegionStream(const QRect &, qreal, CursorMode)
++{
++    return nullptr;
++}
++
++ScreencastingStream *Screencasting::createWindowStream(const QString &, CursorMode)
++{
++    return nullptr;
++}
++
++ScreencastingStream *Screencasting::createVirtualMonitorStream(const QString &, const QSize &, qreal, CursorMode)
++{
++    return nullptr;
++}
++
++bool Screencasting::isAvailable() const
++{
++    return false;
++}
++
++bool Screencasting::isRegionAutoScaleSupported() const
++{
++    return false;
++}
++
++#endif
+ 
+ #include "moc_screencasting.cpp"
+diff '--color=auto' -uPNr -x .git -x .clang-format -x '*.bak' -x '*.wayland-bak' spectacle-6.8.4/src/ScreenShotEffect.cpp spectacle-6.8.4-new/src/ScreenShotEffect.cpp
+--- spectacle-6.8.4/src/ScreenShotEffect.cpp	2026-12-01 07:48:45.000000000 +0000
++++ spectacle-6.8.4-new/src/ScreenShotEffect.cpp	2026-12-26 15:08:07.422847828 +0000
+@@ -37,7 +37,7 @@
+         QDBusInterface interface(s_screenShot2Service, s_screenShot2ObjectPath, s_screenShot2Interface);
+         bool ok;
+         auto version = interface.property("Version").toUInt(&ok);
+-        s_version = ok ? version : ScreenShotEffect::NullVersion;
++        s_version = ok ? version : static_cast<decltype(version)>(ScreenShotEffect::NullVersion);
+     }
+     return s_version;
+ }
+diff '--color=auto' -uPNr -x .git -x .clang-format -x '*.bak' -x '*.wayland-bak' spectacle-6.8.4/src/ShortcutActions.cpp spectacle-6.8.4-new/src/ShortcutActions.cpp
+--- spectacle-6.8.4/src/ShortcutActions.cpp	2026-12-01 07:48:45.000000000 +0000
++++ spectacle-6.8.4-new/src/ShortcutActions.cpp	2026-12-26 14:16:20.489596004 +0000
+@@ -65,7 +65,11 @@
+         mActions.addAction(action->objectName(), action);
+     }
+     {
++        #if HAVE_QT6_WAYLANDCLIENT
+         auto wayland = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
++        #else
++        constexpr std::nullptr_t wayland = nullptr;
++        #endif
+         auto text = wayland ? i18nc("@action global shortcut", "Capture Selected Window") : i18nc("@action global shortcut", "Capture Window Under Cursor");
+         QAction *action = new QAction(text, &mActions);
+         action->setObjectName(u"WindowUnderCursorScreenShot"_s);
+diff '--color=auto' -uPNr -x .git -x .clang-format -x '*.bak' -x '*.wayland-bak' spectacle-6.8.4/src/SpectacleCore.cpp spectacle-6.8.4-new/src/SpectacleCore.cpp
+--- spectacle-6.8.4/src/SpectacleCore.cpp	2026-12-01 07:48:45.000000000 +0000
++++ spectacle-6.8.4-new/src/SpectacleCore.cpp	2026-12-26 14:18:17.989592922 +0000
+@@ -40,8 +40,12 @@
+ #if WITH_X11
+ #include <KX11Extras>
+ #endif
++#if HAVE_LAYER_SHELL_QT
+ #include <LayerShellQt/Shell>
++#endif
++#if HAVE_LAYER_SHELL_QT
+ #include <LayerShellQt/Window>
++#endif
+ 
+ #include <KLocalizedQmlContext>
+ #include <QApplication>
+@@ -152,6 +156,7 @@
+                 captureWindow->destroy();
+                 captureWindow->setFlag(Qt::WindowTransparentForInput, true);
+                 captureWindow->setFlag(Qt::WindowStaysOnTopHint, true);
++                #if HAVE_LAYER_SHELL_QT
+                 if (auto window = LayerShellQt::Window::get(captureWindow)) {
+                     using namespace LayerShellQt;
+                     window->setCloseOnDismissed(true);
+@@ -163,6 +168,7 @@
+                     window->setKeyboardInteractivity(Window::KeyboardInteractivityNone);
+                     window->setScreen(captureWindow->screenToFollow());
+                 }
++                #endif
+             }
+             SpectacleWindow::setVisibilityForAll(QWindow::FullScreen);
+             // deleteWindows();

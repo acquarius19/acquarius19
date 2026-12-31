@@ -1,0 +1,445 @@
+# This file is deprecated as per GLEP 56 in favor of metadata.xml. Please add
+# your descriptions to your package's metadata.xml ONLY.
+# * generated automatically using egencache *
+
+app-accessibility/at-spi2-core:dbus-broker - Use DBus broker implementation instead of default DBus daemon
+app-accessibility/at-spi2-core:dbus-glib - Use dbus-glib for main loop integration
+app-accessibility/orca:braille - Enable braille support
+app-accessibility/speech-dispatcher:espeak - Adds support for espeak-ng speech engine
+app-accessibility/speech-dispatcher:flite - Adds support for flite speech engine
+app-accessibility/speech-dispatcher:pipewire - Enables support for PipeWire. Recommended for latency related advantages if it works in your setup.
+app-admin/syslog-ng:amqp - Enable support for AMQP destinations
+app-admin/syslog-ng:geoip2 - Add support for geo lookup based on IPs via dev-libs/libmaxminddb
+app-admin/syslog-ng:grpc - Enable GRPC based driver support (OpenTelemetry) via net-libs/grpc
+app-admin/syslog-ng:http - Enable support for HTTP destinations
+app-admin/syslog-ng:json - Enable support for JSON template formatting via dev-libs/json-c
+app-admin/syslog-ng:kafka - Enable support for Kafka destinations
+app-admin/syslog-ng:mongodb - Enable support for mongodb destinations
+app-admin/syslog-ng:mqtt - Enable MQTT support via net-libs/paho-mqtt-c
+app-admin/syslog-ng:pacct - Enable support for reading Process Accounting files (EXPERIMENTAL, Linux only)
+app-admin/syslog-ng:redis - Enable support for Redis destinations
+app-admin/syslog-ng:smtp - Enable support for SMTP destinations
+app-admin/syslog-ng:spoof-source - Enable support for spoofed source addresses
+app-arch/rpm:sequoia - Use app-crypt/rpm-sequoia instead of the deprecated internal parser
+app-crypt/libsecret:crypt - Enable transport encryption
+app-crypt/libsecret:gcrypt - Enable Backend library to implement transport encryption via dev-libs/libgcrypt
+app-crypt/libsecret:gnutls - Enable Backend library to implement transport encryption via net-libs/gnutls
+app-crypt/libsecret:pam - Build PAM module
+app-crypt/libsecret:tpm - Enable Trusted Platform Module support via app-crypt/tpm2-tss
+app-crypt/rpm-sequoia:nettle - Use dev-libs/nettle as a crypto backend
+app-crypt/rpm-sequoia:openssl - Use dev-libs/openssl as a crypto backend
+app-editors/vim:X - Link console vim against X11 libraries to enable title and clipboard features in xterm
+app-editors/vim:crypt - Use dev-libs/libsodium for crypto support
+app-editors/vim:cscope - Enable cscope interface
+app-editors/vim:images - Render images in the terminal with the Sixel and Kitty graphics protocols, using x11-libs/pixman
+app-editors/vim:pango - Render |:hardcopy| output with x11-libs/pango and x11-libs/cairo rather than Vim's own PostScript generator
+app-editors/vim:racket - Enable support for Scheme using dev-scheme/racket
+app-editors/vim:terminal - Enable terminal emulation support
+app-editors/vim:vim-pager - Install vimpager and vimmanpager links
+app-eselect/eselect-repository:mercurial - Support mercurial sync-type.
+app-office/libreoffice:base - Enable full support for LibreOffice Base databases (involves additional bundled libs)
+app-office/libreoffice:coinmp - Use sci-libs/coinor-mp as alternative solver
+app-office/libreoffice:googledrive - Enable support for remote files on Google Drive
+app-office/libreoffice:gtk3 - Enable support for x11-libs/gtk+:3
+app-office/libreoffice:gtk4 - Enable support for gui-libs/gtk:4
+app-office/libreoffice:mariadb - Prefer mariadb connector over mysql connector
+app-office/libreoffice:odk - Build the Office Development Kit
+app-office/libreoffice:pdfimport - Enable PDF import via the Poppler library
+app-office/libreoffice:vulkan - Enable Vulkan usage via the skia library (clang recommended)
+app-text/doxygen:clang - support for llvm-core/clang assisted parsing
+app-text/doxygen:dot - allow to create dot graphs using media-gfx/graphviz
+app-text/doxygen:doxysearch - build doxyindexer and doxysearch.cgi
+app-text/xmlto:text - Support conversion from XML to plain text
+dev-cpp/abseil-cpp:test-helpers - Build libraries that you can use to write tests against Abseil code.
+dev-db/postgresql:llvm - Add support for llvm JIT engine
+dev-db/postgresql:numa - Add support for NUMA
+dev-db/postgresql:oauth - Enable OAuth2 authentication support
+dev-db/postgresql:server - Disable to build and install the clients and libraries only.
+dev-db/postgresql:uring - Build with support for sys-libs/liburing AIO backend
+dev-db/postgresql:uuid - Enable server side UUID generation (via dev-libs/ossp-uuid).
+dev-debug/gdb:cet - Enable Intel Control-flow Enforcement Technology.
+dev-debug/gdb:debuginfod - Enable debuginfod support via dev-libs/elfutils libdebuginfod
+dev-debug/gdb:lzma - Support lzma compression in ELF debug info
+dev-debug/gdb:multitarget - Support all known targets in one gdb binary
+dev-debug/gdb:python - Enable support for the new internal scripting language, as well as extended pretty printers
+dev-debug/gdb:rocm - Enable support for AMD GPU debugging via dev-libs/rocdbgapi
+dev-debug/gdb:server - Install the "gdbserver" program (useful for embedded/remote targets)
+dev-debug/gdb:sim - Build gdb's simulators for various hardware platforms. See https://sourceware.org/gdb/wiki/Sim.
+dev-debug/gdb:source-highlight - Enable listing highlighting via dev-util/source-highlight
+dev-debug/gdb:xml - Support parsing XML data files needed (at least) for cpu features, memory maps, and syscall tracing
+dev-debug/gdb:xxhash - Use dev-libs/xxhash to speed up internal hashing.
+dev-embedded/libftdi:tools - build ftdi_eeprom helper tool
+dev-java/java-config:compat - Install bin/java-config-2 symlink pointing to java-config
+dev-lang/python-exec:native-symlinks - Install generic symlinks like python and python3. If this flag is disabled, only versioned python3.X executables will be available to end users and ebuilds not using python eclasses.
+dev-lang/spidermonkey:clang - Use Clang compiler instead of GCC
+dev-lang/spidermonkey:debug - Enable assertions to allow for easier debugging of programs that link to spidermonkey -- note this will often crash software on regular end-user systems
+dev-libs/appstream:apt - Enables Debians APT support
+dev-libs/appstream:compose - Enable appstream compose
+dev-libs/boost:context - Build and install the Boost.Context (and Boost.Fiber) library and all other Boost libraries that depend on it
+dev-libs/boost:debug - Build and install only the debug version of the Boost libraries. Only enable this flag if you're developing against boost.
+dev-libs/boost:doc - Install the full API documentation documentation. This takes over 200MB of extra disk space.
+dev-libs/boost:nls - Build libboost_locale. This library requires compatible C library interfaces, which might not be provided by uClibc or other embedded libraries.
+dev-libs/boost:numpy - Optionally build NumPy extensions when Boost.Python is enabled
+dev-libs/boost:stacktrace - Build the full Boost.Stacktrace dynamic library instead of relying on the header-only implementation
+dev-libs/boost:test-full - Enable tests that take a very long time to build or run
+dev-libs/boost:tools - Build and install the boost tools (bcp, quickbook, inspect, wave)
+dev-libs/gjs:sysprof - Enable profiling data capture support using dev-util/sysprof-capture
+dev-libs/gobject-introspection:doctool - Install g-ir-doc-tool for generating documentation from introspected data
+dev-libs/imath:large-stack - Enables code to take advantage of large stack support
+dev-libs/libbytesize:tools - Build bscalc python CLI tool
+dev-libs/libnl:python - Install experimental dev-lang/python bindings
+dev-libs/libnl:utils - Install command line interface utils
+dev-libs/liborcus:spreadsheet-model - Enable the spreadsheet model implementation
+dev-libs/liborcus:tools - Build various low-level parsers
+dev-libs/libpeas:glade - Install the glade catalog
+dev-libs/libpeas:javascript - Enable JavaScript support using dev-libs/gjs
+dev-libs/libpeas:python - Build support for loading dev-lang/python plugins
+dev-libs/libxslt:debugger - Build into the library callbacks and associated API for debugging XML processing.
+dev-libs/tre:agrep - Build agrep tool
+dev-libs/tre:alloca - Enable if you want TRE to use alloca() instead of malloc() when allocating memory needed for regexec operations
+dev-libs/tre:approx - Enable the approximate matching functionality
+gui-apps/sddm-gentoo-config:custom-compositor - Custom Wayland DisplayServer support (manual setup)
+gui-apps/sddm-gentoo-config:kwin - KWin Wayland DisplayServer support
+gui-apps/sddm-gentoo-config:kwin-x11 - Xorg DisplayServer support
+gui-apps/sddm-gentoo-config:weston - Weston Wayland DisplayServer support
+gui-libs/gtk:broadway - Enable the GDK Broadway backend.
+gui-libs/gtk:cloudproviders - Enable GtkPlacesSidebar to access cloud services
+gui-libs/gtk:colord - Use x11-misc/colord for color management in printing
+gui-libs/gtk:sysprof - Enable profiling data capture support using dev-util/sysprof-capture
+kde-apps/gwenview:activities - Enable kactivities support
+kde-apps/gwenview:annotate - Enable support for image annotations using media-libs/kimageannotator
+kde-apps/gwenview:fits - Enable support for NASA's sci-libs/cfitsio library
+kde-apps/gwenview:mpris - Enable support for MPRIS2 interface, requiring dev-qt/qtbase[dbus] as dependency
+kde-apps/gwenview:share - Enable support for a share menu using kde-frameworks/purpose
+kde-apps/kig:scripting - Support Python scripting
+kde-apps/konsole:ssh - Enable net-libs/libsshsupport for resolving user SSH configuration
+kde-misc/kdeconnect:X - Enable remote input mousepad/shareinputdevices plugins relying on X11 libs
+kde-misc/kdeconnect:digitizer - Enable plugin that allows to use devices as pressure-sensitive drawing tablets
+kde-misc/kdeconnect:pulseaudio - Enable system volume control plugin using media-libs/libpulse
+kde-misc/kdeconnect:telephony - Enable telephony plugin using kde-frameworks/modemmanager-qt
+kde-plasma/kwin-x11:activities - Enable Plasma Activities support via kde-plasma/plasma-activities
+kde-plasma/kwin-x11:lock - Enable screen locking via kde-plasma/kscreenlocker
+kde-plasma/kwin-x11:nightlight - Enable night light support via kde-plasma/knighttime
+kde-plasma/kwin-x11:shortcuts - Enable global shortcuts support via kde-plasma/kglobalacceld
+kde-plasma/libplasma:activities - Enable support for KDE Activities
+kde-plasma/plasma-desktop:ibus - Use ibus input method via app-i18n/ibus
+kde-plasma/plasma-desktop:scim - Enable applets that use app-i18n/scim
+kde-plasma/plasma-desktop:screencast - Enable screencast portal thumbnails using kde-plasma/kpipewire
+kde-plasma/plasma-desktop:sdl - Enable gamepad support using media-libs/libsdl2
+kde-plasma/plasma-desktop:webengine - Build the OpenDesktop integration plugin
+kde-plasma/plasma-integration:X - Enable support for X11 applications (XWayland)
+kde-plasma/plasma-meta:X - Enable X window manager support via kde-plasma/kwin-x11 (only until and including Plasma 6.7)
+kde-plasma/plasma-meta:backup - Pull in kde-plasma/kup for an integrated backup/restore solution
+kde-plasma/plasma-meta:browser-integration - Enable integration with Chrome/Firefox with browser extensions
+kde-plasma/plasma-meta:crash-handler - Pull in kde-plasma/drkonqi for assisted upstream crash reports
+kde-plasma/plasma-meta:crypt - Pull in kde-plasma/plasma-vault for encrypted vaults integration
+kde-plasma/plasma-meta:discover - Pull in resources management GUI; a centralised GHNS alternative and optional sys-apps/fwupd frontend
+kde-plasma/plasma-meta:display-manager - Pull in a graphical display manager
+kde-plasma/plasma-meta:firewall - Pull in kde-plasma/plasma-firewall for system firewall administration
+kde-plasma/plasma-meta:flatpak - Pull in kde-plasma/flatpak-kcm for flatpak permissions administration
+kde-plasma/plasma-meta:grub - Pull in Breeze theme for sys-boot/grub
+kde-plasma/plasma-meta:gtk - Enable Breeze widget style and system settings module for GTK+
+kde-plasma/plasma-meta:kwallet - Enable support for KWallet auto-unlocking via kde-plasma/kwallet-pam
+kde-plasma/plasma-meta:oxygen-theme - Pull in Oxygen icons, sound theme and visual style for KDE Plasma
+kde-plasma/plasma-meta:plymouth - Pull in Breeze theme for sys-boot/plymouth
+kde-plasma/plasma-meta:pulseaudio - Install Plasma applet for PulseAudio volume management
+kde-plasma/plasma-meta:sddm - Pull in the gui-apps/sddm display manager and system settings module
+kde-plasma/plasma-meta:sdk - Pull in kde-plasma/plasma-sdk for Plasma development
+kde-plasma/plasma-meta:smart - Pull in kde-plasma/plasma-disks for disk health monitoring
+kde-plasma/plasma-meta:thunderbolt - Pull in kde-plasma/plasma-thunderbolt control center module
+kde-plasma/plasma-meta:unsupported - Allow packages that are known to ruin runtime experience ** DO NOT FILE BUGS WITH THIS ENABLED **
+kde-plasma/plasma-meta:virtualkeyboard - Pull in kde-plasma/plasma-keyboard
+kde-plasma/plasma-meta:wacom - Pull in kde-plasma/wacomtablet control center module
+kde-plasma/plasma-meta:wallpapers - Install wallpapers for the Plasma Workspace
+kde-plasma/plasma-meta:webengine - Use kde-apps/khelpcenter to access the locally installed KDE Help System Handbook
+kde-plasma/plasma-meta:xwayland - Enable Wayland windows screensharing to XWayland applications via gui-apps/xwaylandvideobridge
+kde-plasma/plasma-workspace:appstream - Enable AppStream software metadata support
+kde-plasma/plasma-workspace:flatpak - Enable support for flatpaks notifications using sys-apps/flatpak
+kde-plasma/plasma-workspace:ksysguard - Enable device notifier and system monitor applets as well as terminate applications runner
+kde-plasma/plasma-workspace:networkmanager - Enable support for location-based time zone changes
+kde-plasma/plasma-workspace:policykit - Enable locale generation and Users KCM using sys-auth/polkit and sys-apps/accountsservice
+kde-plasma/plasma-workspace:screencast - Enable camera indicator applet (requires media-video/pipewire at runtime)
+kde-plasma/plasma-workspace:telemetry - Enable User Feedback control module for kde-plasma/systemsettings
+kde-plasma/plasma-workspace:wallpaper-metadata - Show metadata for image wallpaper plugin using kde-apps/libkexiv2
+kde-plasma/powerdevil:brightness-control - Enable screen brightness control using app-misc/ddcutil
+kde-plasma/spectacle:share - Enable support for a share menu using kde-frameworks/purpose
+llvm-core/clang:extra - Build extra tools (clangd, clang-tidy and a few more)
+llvm-core/clang:ieee-long-double - Use accelerated 128-bit IEEE long double ABI (ppc64le only)
+llvm-core/clang:static-analyzer - Install the Clang static analyzer
+llvm-core/llvm:binutils-plugin - Build the binutils plugin
+llvm-core/llvm:debuginfod - Install llvm-debuginfod (requires net-misc/curl and dev-cpp/cpp-httplib)
+llvm-core/llvm:doc - Build and install the HTML documentation and regenerate the man pages
+llvm-core/llvm:exegesis - Enable performance counter support for llvm-exegesis tool that can be used to measure host machine instruction characteristics
+llvm-core/llvm:z3 - Enable support for sci-mathematics/z3 constraint solver
+llvm-runtimes/compiler-rt:atomic-builtins - Compile atomic builtins into compiler-rt.builtins. This is needed on systems without GCC/libatomic, but requires using Clang to build.
+llvm-runtimes/compiler-rt:clang - Force building using installed clang (rather than the default CC/CXX).
+llvm-runtimes/compiler-rt-sanitizers:asan - Build Address Sanitizer runtime.
+llvm-runtimes/compiler-rt-sanitizers:cfi - Build Control Flow Integrity runtime.
+llvm-runtimes/compiler-rt-sanitizers:clang - Force building using installed clang (rather than the default CC/CXX).
+llvm-runtimes/compiler-rt-sanitizers:copyprof - Build copy profiler runtime.
+llvm-runtimes/compiler-rt-sanitizers:ctx-profile - Build ctx profiling runtime.
+llvm-runtimes/compiler-rt-sanitizers:dfsan - Build Data Flow Sanitizer runtime.
+llvm-runtimes/compiler-rt-sanitizers:gwp-asan - Build GWP-ASAN runtime.
+llvm-runtimes/compiler-rt-sanitizers:hwasan - Build Hardware ASAN runtime.
+llvm-runtimes/compiler-rt-sanitizers:libfuzzer - Build fuzzing runtime.
+llvm-runtimes/compiler-rt-sanitizers:lsan - Build Leak Sanitizer runtime.
+llvm-runtimes/compiler-rt-sanitizers:memprof - Build memory profiler runtime.
+llvm-runtimes/compiler-rt-sanitizers:msan - Build Memory Sanitizer runtime.
+llvm-runtimes/compiler-rt-sanitizers:nsan - Build Numerical Sanitizer runtime.
+llvm-runtimes/compiler-rt-sanitizers:orc - Build ORC runtime.
+llvm-runtimes/compiler-rt-sanitizers:profile - Build profiling runtime.
+llvm-runtimes/compiler-rt-sanitizers:rtsan - Build Realtime Sanitizer runtime.
+llvm-runtimes/compiler-rt-sanitizers:safestack - Build SafeStack runtime.
+llvm-runtimes/compiler-rt-sanitizers:scudo - Build Scudo Hardened Allocator.
+llvm-runtimes/compiler-rt-sanitizers:shadowcallstack - Build ShadowCallStack.
+llvm-runtimes/compiler-rt-sanitizers:tsan - Build Thread Sanitizer runtime.
+llvm-runtimes/compiler-rt-sanitizers:ubsan - Build Undefined Behavior Sanitizer runtime.
+llvm-runtimes/compiler-rt-sanitizers:xray - Build XRay runtime.
+llvm-runtimes/libclc:spirv - Build SPIRV targets
+media-gfx/fontforge:truetype-debugger - Enable truetype debugger in fontforge
+media-gfx/fontforge:woff2 - Enable support for WOFF2 format
+media-gfx/inkscape:cdr - Enable support for CorelDRAW files via media-libs/libcdr
+media-gfx/inkscape:dia - Enable DIA flow chart import via app-office/dia
+media-gfx/inkscape:inkjar - Enable support for OpenOffice.org SVG jar files
+media-gfx/inkscape:sourceview - Enable syntax highlighting support via x11-libs/gtksourceview
+media-gfx/inkscape:svg2 - Enable support for new SVG2 features
+media-gfx/inkscape:visio - Enable support for Microsoft Visio diagrams via media-libs/libvisio
+media-gfx/inkscape:wpg - Enable support for WordPerfect graphics via app-text/libwpg
+media-libs/aubio:double-precision - Compile in double precision mode.
+media-libs/glfw:wayland-only - Enable wayland support and disable X11 support
+media-libs/harfbuzz:experimental - Enable experimental APIs
+media-libs/harfbuzz:glib - Enable dev-libs/glib unicode functions
+media-libs/harfbuzz:graphite - Enable media-gfx/graphite2 complementary shaper
+media-libs/libcamera:drm - Build with drm support for cam tool
+media-libs/libcamera:elfutils - Build with improved debugging using dev-libs/elfutils
+media-libs/libcamera:gui - Build QCam extra tool
+media-libs/libcamera:openssl - Verify IPA modules signatures using dev-libs/openssl. Note:dev-libs/openssl is also required at build time to sign IPA modules.
+media-libs/libcamera:sdl - Build Cam extra tool with SDL sink support (requires USE=gui)
+media-libs/libcamera:tools - Build extra tools (including cam, qcam and lc-compliance). Note: 'qcam' requires also USE="gui"
+media-libs/libcamera:trace - Build with tracing capabilities
+media-libs/libcamera:unwind - Build with improved debugging using sys-libs/libunwind (has no effect if USE=elfutils is set)
+media-libs/mesa:llvm - Enable LLVM backend for Gallium3D.
+media-libs/mesa:lm-sensors - Enable Gallium HUD lm-sensors support.
+media-libs/mesa:opencl - Enable the Rusticl Gallium OpenCL state tracker.
+media-libs/mesa:proprietary-codecs - Enable codecs for patent-encumbered audio and video formats.
+media-libs/mesa:sysprof - Enable profiling data capture support using dev-util/sysprof-capture
+media-libs/mesa:virtio - Enable the experimental virtio-gpu native context backends of the freedreno, intel, panfrost, and radeonsi drivers, for use in virtual machine guests
+media-libs/mesa:wayland - Enable support for dev-libs/wayland
+media-libs/opencv:atlas - Use sci-libs/atlas for blas, lapack and sparse blas routines (Experimental!)
+media-libs/opencv:contrib - Install user contributed scripts from opencv_contrib (Experimental!)
+media-libs/opencv:contribcvv - Enable CVV in contrib
+media-libs/opencv:contribdnn - Enable DNN module contrib (requires tinydnn)
+media-libs/opencv:contribfreetype - Enable Drawing UTF-8 strings with media-libs/freetype&media-libs/harfbuzz
+media-libs/opencv:contribhdf - Enable HDF module (requires sci-libs/hdf5)
+media-libs/opencv:contribovis - Enable OGRE vision module support (dev-games/ogre)
+media-libs/opencv:contribsfm - Enable SFM module (requires USE="eigen gflags glog")
+media-libs/opencv:contribxfeatures2d - Enable xfeatures2d in contrib
+media-libs/opencv:cuda - Enable NVIDIA Cuda computations support (Experimental!)
+media-libs/opencv:cudnn - Enable support for nVidia cuDNN library
+media-libs/opencv:dnnsamples - Enable dnn caffeemodel samples
+media-libs/opencv:eigen - Enable usage of dev-cpp/eigen for computations
+media-libs/opencv:features2d - Enable features2d module
+media-libs/opencv:gdal - Enable support for sci-libs/gdal library
+media-libs/opencv:gflags - Use Google's C++ argument parsing library (dev-cpp/gflags)
+media-libs/opencv:glog - Use Google's C++ logging library (dev-cpp/glog)
+media-libs/opencv:gtk3 - Enable x11-libs/gtk+:3 support
+media-libs/opencv:jasper - Use media-libs/jasper for jpeg2k support
+media-libs/opencv:mkl - Use sci-libs/mkl for blas, lapack and sparse blas routines
+media-libs/opencv:non-free - Enable non-free components
+media-libs/opencv:opencvapps - Enable compilation with opencvapps
+media-libs/opencv:openni - Adds support for Kinect-like 3D sensors devices with dev-libs/OpenNI
+media-libs/opencv:openni2 - Adds support for Kinect-like 3D sensors devices with dev-libs/OpenNI2 (should be preferred over openni)
+media-libs/opencv:quirc - Enable qrcode decoding via media-libs/quirc
+media-libs/opencv:spng - Use media-libs/libspng for png support
+media-libs/opencv:tbb - Enable multithreading with the Intel Threads Building Block (dev-cpp/tbb)
+media-libs/opencv:tesseract - Use Google's OCR Engine
+media-libs/opencv:testprograms - Build and install programs for testing OpenCV (performance)
+media-libs/opencv:truetype - Enable media-libs/freetype support for gapi module
+media-libs/opencv:video_cards_intel - Enable Video Acceleration API for hardware decoding for Intel cards
+media-libs/opencv:vtk - Build new 3D visualization module viz based on sci-libs/vtk
+media-libs/opencv:vulkan - Enable experimental Vulkan backend
+media-libs/opencv:wechat-qrcode - Enable wechat_qrcode module
+media-libs/opus:custom-modes - Enable non-Opus modes, e.g. 44.1 kHz and 2^n frames
+media-libs/opus:deep-plc - Enable Deep Packet Loss Concealment (PLC)
+media-libs/opus:dred - Enable Deep REDundancy (DRED)
+media-libs/opus:osce - Enable Opus Speech Coding Enhancement (OSCE)
+media-video/wireplumber:system-service - Install systemd unit files for running as a system service. Not recommended.
+net-analyzer/nmap:libssh2 - Enable SSH support through net-libs/libssh2
+net-analyzer/nmap:ncat - Install the ncat utility
+net-analyzer/nmap:ndiff - Install the ndiff utility
+net-analyzer/nmap:nping - Install the nping utility
+net-analyzer/nmap:nse - Include support for the Nmap Scripting Engine (NSE)
+net-analyzer/nmap:symlink - Install symlink to nc
+net-analyzer/nmap:zenmap - Install the GTK+ based nmap GUI, zenmap
+net-fs/cifs-utils:ads - Enable Active Directory support and create cifs.idmap binary - idmap support
+net-fs/cifs-utils:caps - Enable sys-libs/libcap-ng support
+net-fs/cifs-utils:creds - cifs credentials support
+net-fs/cifs-utils:python - Enable support for python and install python tools
+net-fs/samba:addc - Enable Active Directory Domain Controller support
+net-fs/samba:ads - Enable Active Directory support
+net-fs/samba:ceph - Enable support for Ceph distributed filesystem via sys-cluster/ceph
+net-fs/samba:client - Enables the client part
+net-fs/samba:cluster - Enable support for clustering
+net-fs/samba:glusterfs - Enable support for Glusterfs filesystem via sys-cluster/glusterfs
+net-fs/samba:gpg - Use app-crypt/gpgme for AD DC
+net-fs/samba:iprint - Enabling iPrint technology by Novell
+net-fs/samba:json - Enable json audit support through dev-libs/jansson
+net-fs/samba:lmdb - Enable LMDB backend for bundled ldb
+net-fs/samba:profiling-data - Enables support for collecting profiling data
+net-fs/samba:quota - Enables support for user quotas
+net-fs/samba:regedit - Enable support for regedit command-line tool
+net-fs/samba:snapper - Enable vfs_snapper module (requires sys-apps/dbus)
+net-fs/samba:spotlight - Enable support for spotlight backend
+net-fs/samba:system-heimdal - Use app-crypt/heimdal instead of bundled heimdal.
+net-fs/samba:system-mitkrb5 - Use app-crypt/mit-krb5 instead of app-crypt/heimdal.
+net-fs/samba:unwind - Enable libunwind usage for backtraces
+net-fs/samba:winbind - Enables support for the winbind auth daemon
+net-im/pidgin:gadu - Enable Gadu Gadu protocol support
+net-im/pidgin:groupwise - Enable Novell Groupwise protocol support
+net-im/pidgin:gstreamer - Enables voice and video sessions
+net-im/pidgin:meanwhile - Enable meanwhile support for Sametime protocol
+net-im/pidgin:ncurses - Build finch, console interface
+net-im/pidgin:prediction - Enable Contact Availability Prediction plugin
+net-im/pidgin:python - Build libgnt (GLib Ncurses Toolkit used by finch) with python scripting support
+net-im/pidgin:xscreensaver - Use X screensaver protocol extension to monitor idle/active status based on mouse/keyboard events
+net-im/pidgin:zephyr - Enable Zephyr protocol support
+net-irc/weechat:alias - Enable plugin for alias control
+net-irc/weechat:buflist - Enable buflist plugin
+net-irc/weechat:charset - Enable encoding conversions
+net-irc/weechat:enchant - Enable spell checker plugin via Enchant instead of GNU Aspell
+net-irc/weechat:exec - Enable exec plugin
+net-irc/weechat:fifo - Enable FIFO support (sh pipes)
+net-irc/weechat:fset - Enable fast set plugin
+net-irc/weechat:irc - Enable IRC protocol support
+net-irc/weechat:logger - Enable support for logging
+net-irc/weechat:relay - Enable relay plugin (experimental)
+net-irc/weechat:relay-api - Enable json API support for the relay plugin (experimental)
+net-irc/weechat:scripts - Build infrastructure for scripting
+net-irc/weechat:trigger - Enable trigger plugin
+net-irc/weechat:typing - Enable typing plugin
+net-irc/weechat:xfer - Enable xfer plugin support
+net-libs/nodejs:corepack - Enable the experimental corepack package management tool
+net-libs/nodejs:inspector - Enable V8 inspector
+net-libs/nodejs:npm - Enable NPM package manager
+net-libs/nodejs:pax-kernel - Enable building under a PaX enabled kernel
+net-libs/nodejs:quic - Enable support for QUIC (RFC 9000); a UDP-based protocol intended to replace TCP
+net-libs/nodejs:snapshot - Enable snapshot creation for faster startup
+net-libs/nodejs:system-icu - Use system dev-libs/icu instead of the bundled version
+net-libs/nodejs:system-ssl - Use system OpenSSL instead of the bundled one
+net-libs/nodejs:temporal - Enable the Temporal API for handling dates and times
+sci-libs/blas-lapack-aux-wrapper:index64 - Create ILP64 wrappers as well
+sys-apps/coreutils:caps - Add Linux capabilities support in output of file utilities (ls, dir, ...) via sys-libs/libcap
+sys-apps/coreutils:hostname - Build the hostname program
+sys-apps/coreutils:kill - Build the kill program
+sys-apps/coreutils:multicall - Build all tools into a single `coreutils` program akin to busybox to save space
+sys-apps/coreutils:openssl - Use openssl libcrypto hash routines for hash functions
+sys-apps/coreutils:split-usr - Enable this if /bin and /usr/bin are separate directories
+sys-apps/coreutils:test-full - Run expensive tests (mostly CPU intensive).
+sys-apps/fwupd:amdgpu - Build and install AMD dGPU (Navi3x and above) plugin
+sys-apps/fwupd:modemmanager - Build and install Modem Manager plugin
+sys-apps/fwupd:tpm - Install Trusted Platform Module plugin
+sys-apps/fwupd:uefi - Enable UEFI support
+sys-apps/systemd-utils:boot - Enable systemd-boot (UEFI boot manager)
+sys-apps/systemd-utils:kernel-install - Enable kernel-install
+sys-apps/systemd-utils:kmod - Enable kernel module loading via sys-apps/kmod
+sys-apps/systemd-utils:sysctl - Install systemd-sysctl and sysctl.d files
+sys-apps/systemd-utils:sysusers - Enable systemd-sysusers
+sys-apps/systemd-utils:tmpfiles - Enable systemd-tmpfiles
+sys-apps/systemd-utils:udev - Enable systemd-udev (userspace device manager)
+sys-apps/systemd-utils:ukify - Enable systemd-ukify
+sys-apps/tuned:ppd - Install tuned-ppd, a drop-in replacement for sys-power/power-profiles-daemon
+sys-apps/usbutils:usbreset - additionally compile the potentially problematic usbreset util
+sys-apps/util-linux:audit - Use sys-process/audit to emit audit messages about system changes
+sys-apps/util-linux:caps - build setpriv helper (run programs with diff capabilities)
+sys-apps/util-linux:cramfs - build mkfs/fsck helpers for cramfs filesystems
+sys-apps/util-linux:cryptsetup - Use sys-fs/cryptsetup to have built-in dm-verity in libmount
+sys-apps/util-linux:fdformat - build fdformat (floppy disk format)
+sys-apps/util-linux:hardlink - build hardlink program
+sys-apps/util-linux:kill - build the kill program
+sys-apps/util-linux:logger - build the logger program
+sys-apps/util-linux:pam - build runuser helper
+sys-apps/util-linux:rtas - Add support for the Run Time Abstraction Services (RTAS)
+sys-apps/util-linux:su - build the su program
+sys-apps/util-linux:suid - Install some programs with suid bit set to provide additional functionality. mount/umount: non-root users may mount/umount devices wall/write: non-root users can notify other users su: non-root users may become root
+sys-apps/util-linux:tty-helpers - install the mesg/wall/write tools for talking to local users
+sys-apps/util-linux:uuidd - build uuidd daemon
+sys-auth/elogind:cgroup-hybrid - Use hybrid cgroup hierarchy instead of unified (OpenRC's default).
+sys-auth/pambase:debug - Enable debug information logging on syslog(3) for all the modules supporting this in the system authentication and system login stacks.
+sys-auth/pambase:elogind - Use pam_elogind module to register user sessions with elogind.
+sys-auth/pambase:homed - Use pam_systemd_home module to manage home directories with the systemd-homed service
+sys-auth/pambase:minimal - Disables the standard PAM modules that provide extra information to users on login; this includes pam_lastlog, pam_motd, pam_mail and other similar modules. This might not be a good idea on a multi-user system but could reduce slightly the overhead on single-user non-networked systems.
+sys-auth/pambase:mktemp - Enable pam_mktemp module on system auth stack for session handling. This module creates a private temporary directory for the user, and sets TMP and TMPDIR accordingly.
+sys-auth/pambase:nullok - Enable the nullok option with the pam_unix module. This allows people to login with blank passwords.
+sys-auth/pambase:pam_krb5 - Enable pam_krb5 module on system auth stack, as an alternative to pam_unix. If Kerberos authentication succeeds, only pam_unix will be ignorde, and all the other modules will proceed as usual, including Gnome Keyring and other session modules. It requires sys-libs/pam as PAM implementation.
+sys-auth/pambase:pam_ssh - Enable pam_ssh module on system auth stack for authentication and session handling. This module will accept as password the passphrase of a private SSH key (one of ~/.ssh/id_rsa, ~/.ssh/id_dsa or ~/.ssh/identity), and will spawn an ssh-agent instance to cache the open key.
+sys-auth/pambase:passwdqc - Enable pam_passwdqc module on system auth stack for password quality validation. This module produces warnings, rejecting or providing example passwords when changing your system password. It is used by default by OpenWall GNU/*/Linux and by FreeBSD.
+sys-auth/pambase:pwhistory - Enable pam_pwhistory module on system auth stack to save the last passwords for each user in order to force password change history and keep the user from alternating between the same password too frequently.
+sys-auth/pambase:pwquality - Enable pam_pwquality module on system auth stack for passwd quality validation. It is used by default by Fedora GNU/*/Linux.
+sys-auth/pambase:securetty - Enable pam_securetty module in the login stack. Not generally relevant anymore as the login stack only refers to local logins and local terminals imply secure access in the first place.
+sys-auth/pambase:sha512 - Switch Linux-PAM's pam_unix module to use sha512 for passwords hashes rather than MD5. This option requires sys-libs/pam version 1.0.1 built against sys-libs/glibc version 2.7, if it's built against an earlier version, it will silently be ignored, and MD5 hashes will be used. All the passwords changed after this USE flag is enabled will be saved to the shadow file hashed using SHA512 function. The password previously saved will be left untouched. Please note that while SHA512-hashed passwords will still be recognised if the USE flag is removed, the shadow file will not be compatible with systems using an earlier glibc version.
+sys-auth/pambase:sssd - Add System Security Services Daemon (sys-auth/sssd) support via pam_sss.
+sys-auth/pambase:systemd - Use pam_systemd module to register user sessions in the systemd control group hierarchy.
+sys-auth/pambase:turnstile - Use pam_turnstile module to register user sessions with turnstile.
+sys-auth/pambase:yescrypt - Switch Linux-PAM's pam_unix module to use yescrypt for passwords hashes rather than MD5. Like with USE=sha512 (see that description), this only changes the default, and hashes with other types are still supported.
+sys-auth/polkit:systemd - Use sys-apps/systemd for session tracking
+sys-block/fio:aio - Enable AIO ioengine
+sys-block/fio:curl - Enable HTTP engine for S3 and WebDav support support via net-misc/curl
+sys-block/fio:glusterfs - Enable GlusterFS gfapi support via sys-cluster/glusterfs
+sys-block/fio:gnuplot - Install tools for generating gnuplots
+sys-block/fio:io-uring - Enable efficient I/O via sys-libs/liburing.
+sys-block/fio:nfs - Enable NFS support
+sys-block/fio:numa - Enable numa support
+sys-block/fio:pandas - Install dependencies for complex python scripts
+sys-block/fio:rbd - Enable Rados block device support via sys-cluster/ceph
+sys-block/fio:rdma - Enable infiniband support via sys-cluster/rdma-core
+sys-block/fio:tcmalloc - Link against dev-util/google-perftools by default which will speed up USE=rbd up to 20%
+sys-block/fio:zbc - Enable ZBC & ZAC disks via sys-block/libzbc.
+sys-block/gparted:wayland - Enable interim workaround to allow running GParted under Wayland by granting permission to the X11 display using x11-apps/xhost
+sys-kernel/genkernel:firmware - Prefer system firmware sys-kernel/linux-firmware over local copy.
+sys-libs/glibc:cet - Enable Intel Control-flow Enforcement Technology (needs binutils 2.29 and gcc 8)
+sys-libs/glibc:clang - Allow building with clang (if proper environment is set). Highly experimental. Disable to auto-force gcc usage.
+sys-libs/glibc:clone3 - Enable the new clone3 syscall within glibc. Can be disabled to allow compatibility with older Electron applications.
+sys-libs/glibc:compile-locales - build *all* locales in src_install; this is generally meant for stage building only as it ignores /etc/locale.gen file and can be pretty slow
+sys-libs/glibc:crypt - build and install libcrypt and crypt.h
+sys-libs/glibc:debug - When USE=hardened, allow fortify/stack violations to dump core (SIGABRT) and not kill self (SIGKILL)
+sys-libs/glibc:experimental-loong - Add experimental LoongArch patchset
+sys-libs/glibc:gd - build memusage and memusagestat tools
+sys-libs/glibc:hash-sysv-compat - enable sysv linker hashes in glibc for compatibility with binary software (EAC via wine/proton)
+sys-libs/glibc:multiarch - enable optimizations for multiple CPU architectures (detected at runtime)
+sys-libs/glibc:multilib-bootstrap - Provide prebuilt libgcc.a and crt files if missing. Only needed for ABI switch.
+sys-libs/glibc:nscd - Build, and enable support for, the Name Service Cache Daemon
+sys-libs/glibc:old-kernel - Support the oldest kernel also supported by upstream glibc, otherwise the oldest in the Gentoo tree
+sys-libs/glibc:perl - Install additional scripts written in Perl
+sys-libs/glibc:sframe - enable building with sframe backtrace support
+sys-libs/glibc:ssp - protect stack of glibc internals
+sys-libs/glibc:stack-realign - Realign the stack in the 32-bit build for compatibility with older binaries at some performance cost
+sys-libs/glibc:static-pie - Enable static PIE support (runtime files for -static-pie gcc option).
+sys-libs/glibc:suid - Make internal pt_chown helper setuid -- not needed if using Linux and have /dev/pts mounted with gid=5
+sys-libs/glibc:systemtap - Enable enhanced debugging hooks/interface via SystemTap static probe points. Note that this isn't exclusive to SystemTap, despite the name. This provides an interface which dev-debug/gdb optionally uses, see https://sourceware.org/gdb/wiki/LinkerInterface.
+sys-libs/libblockdev:cryptsetup - Enable sys-fs/cryptsetup support
+sys-libs/libblockdev:device-mapper - Enable support for device-mapper from sys-fs/lvm2
+sys-libs/libblockdev:escrow - Support for building crypto plugin with escrow device support
+sys-libs/libblockdev:lvm - Enable support for Logical Volume Management via sys-fs/lvm2.
+sys-libs/libblockdev:nvme - Add nvme support via sys-libs/libnvme
+sys-libs/libblockdev:smart - Add SMART support via sys-apps/smartmontools
+sys-libs/libblockdev:tools - Build tools
+sys-libs/libcap-ng:bpf - Install cap-audit utility which uses the extended Berkeley Packet Filter (eBPF).
+sys-libs/libcap-ng:deprecated - Install deprecated captest utility.
+sys-libs/libnvme:json - Support JSON output via dev-libs/json-c
+sys-libs/libnvme:keyutils - Add support for sys-apps/keyutils
+sys-libs/talloc:compat - Enable extra compatibility stuff
+x11-drivers/xf86-video-qxl:xspice - Include Xspice, a standard X server that is also a Spice server
+x11-libs/cairo:glib - Compile with GLib Object System support
+x11-libs/gtk+:broadway - Enable the GDK Broadway backend
+x11-libs/gtk+:cloudproviders - Enable GtkPlacesSidebar to access cloud services
+x11-libs/gtk+:colord - Use x11-misc/colord for color management in printing
+x11-libs/gtk+:sysprof - Enable profiling data capture support using dev-util/sysprof-capture
+x11-libs/libdrm:tools - Install optional tests and tools
+x11-libs/libxcb:xkb - Enable the XCB keyboard extension
+x11-libs/mesa:llvm - Enable LLVM backend for Gallium3D.
+x11-libs/mesa:lm-sensors - Enable Gallium HUD lm-sensors support.
+x11-libs/mesa:opencl - Enable the Rusticl Gallium OpenCL state tracker.
+x11-libs/mesa:proprietary-codecs - Enable codecs for patent-encumbered audio and video formats.
+x11-libs/mesa:sysprof - Enable profiling data capture support using dev-util/sysprof-capture
+x11-libs/mesa:virtio - Enable the experimental virtio-gpu native context backends of the freedreno, intel, panfrost, and radeonsi drivers, for use in virtual machine guests
+x11-libs/mesa:wayland - Enable support for dev-libs/wayland

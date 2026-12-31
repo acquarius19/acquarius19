@@ -1,0 +1,25 @@
+--- libsecret-0.21.8.2/docs/man/meson.build	2026-12-30 18:53:54.310047133 +0000
++++ libsecret-0.21.8.2/docs/man/meson.build	2026-12-30 18:54:17.875565148 +0000
+@@ -1,7 +1,12 @@
++dtd = run_command('sh', '-c',
++  'ls /usr/share/sgml/docbook/xml-dtd-*/docbookx.dtd 2>/dev/null | sort -V | tail -n1',
++  check: false).stdout().strip()
++
+ secret_tool_man = custom_target('secret-tool.1',
+   input: 'secret-tool.xml',
+   output: 'secret-tool.1',
+-  command: [ find_program('xsltproc'),
++  command: [
++    find_program('xsltproc'),
+     '-o', '@OUTPUT@',
+     '--nonet',
+     '--stringparam', 'man.output.quietly', '1',
+@@ -9,7 +14,7 @@
+     '--stringparam', 'man.th.extra1.suppress', '1',
+     '--stringparam', 'man.authors.section.enabled', '0',
+     '--stringparam', 'man.copyright.section.enabled', '0',
+-    'http://docbook.sourceforge.net/release/xsl/current/manpages/docbook.xsl',
++    dtd != '' ? dtd : 'http://docbook.sourceforge.net/release/xsl/current/manpages/docbook.xsl',
+     '@INPUT@',
+   ],
+   build_by_default: true,

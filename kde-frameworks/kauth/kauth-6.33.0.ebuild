@@ -17,7 +17,7 @@ RDEPEND="
 	=kde-frameworks/kcoreaddons-${KDE_CATV}*:6
 	policykit? (
 		>=dev-qt/qtbase-${QTMIN}:6[dbus]
-		=kde-frameworks/kwindowsystem-${KDE_CATV}*:6[wayland]
+		=kde-frameworks/kwindowsystem-${KDE_CATV}*:6[wayland?]
 		>=sys-auth/polkit-qt-0.200.0-r1
 	)
 "

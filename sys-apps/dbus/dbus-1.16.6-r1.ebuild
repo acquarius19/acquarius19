@@ -26,7 +26,7 @@ RESTRICT="!test? ( test )"
 
 BDEPEND="
 	${PYTHON_DEPS}
-	app-text/docbook-xml-dtd:4.4
+	app-text/docbook-xml-dtd
 	app-text/docbook-xsl-stylesheets
 	acct-user/messagebus
 	dev-build/autoconf-archive

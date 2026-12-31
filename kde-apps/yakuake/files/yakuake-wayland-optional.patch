@@ -1,0 +1,280 @@
+diff '--color=auto' -uPNr -x .clang-format a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-12-03 17:28:03.000000000 +0000
++++ b/CMakeLists.txt	2026-12-30 19:59:04.885581059 +0000
+@@ -36,7 +36,15 @@
+ ### Security concerns about sendText and runCommand dbus methods being public
+ option(REMOVE_SENDTEXT_RUNCOMMAND_DBUS_METHODS "yakuake: remove runCommand dbus methods" OFF)
+ 
+-find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED Core Widgets Svg WaylandClient)
++option(WITH_WAYLAND "Build with Wayland client support" ON)
++set(HAVE_WAYLAND ${WITH_WAYLAND})
++
++set(_yak_qt6_components Core Widgets Svg)
++if(WITH_WAYLAND)
++    list(APPEND _yak_qt6_components WaylandClient)
++endif()
++find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED ${_yak_qt6_components})
++
+ if (Qt6Gui_VERSION VERSION_GREATER_EQUAL "6.10.0")
+    find_package(Qt6GuiPrivate ${QT_MIN_VERSION} REQUIRED NO_MODULE)
+ endif()
+@@ -60,7 +68,9 @@
+     ColorScheme
+ )
+ 
+-find_package(PlasmaWaylandProtocols REQUIRED)
++if(WITH_WAYLAND)
++    find_package(PlasmaWaylandProtocols REQUIRED)
++endif()
+ 
+ option(WITH_X11 "Build with X11 integration" ON)
+ if(WITH_X11)
+@@ -71,7 +81,9 @@
+     set(HAVE_X11 FALSE)
+ endif()
+ 
+-find_package(KWayland CONFIG REQUIRED)
++if(WITH_WAYLAND)
++    find_package(KWayland CONFIG REQUIRED)
++endif()
+ 
+ add_subdirectory(app)
+ add_subdirectory(data)
+@@ -85,3 +97,5 @@
+ 
+ 
+ feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)
++
++add_compile_definitions(HAVE_WAYLAND=$<BOOL:${WITH_WAYLAND}>)
+diff '--color=auto' -uPNr -x .clang-format a/app/CMakeLists.txt b/app/CMakeLists.txt
+--- a/app/CMakeLists.txt	2026-12-03 17:28:03.000000000 +0000
++++ b/app/CMakeLists.txt	2026-12-30 20:05:26.232233570 +0000
+@@ -43,11 +43,13 @@
+ if (Qt6_VERSION VERSION_GREATER_EQUAL "6.8.0")
+     set(private_code_option  "PRIVATE_CODE")
+ endif()
+-qt6_generate_wayland_protocol_client_sources(yakuake
++if(WITH_WAYLAND)
++    qt6_generate_wayland_protocol_client_sources(yakuake
+     ${private_code_option}
+     FILES
+         ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-order-v1.xml
+ )
++endif()
+ 
+ kconfig_add_kcfg_files(yakuake config/settings.kcfgc)
+ 
+@@ -74,9 +76,11 @@
+     KF6::WindowSystem
+     KF6::StatusNotifierItem
+     KF6::ColorScheme
+-    Wayland::Client
+-    Qt::WaylandClient
++#    # Wayland::Client
++   # Qt::WaylandClient
+ )
++target_compile_definitions(yakuake PRIVATE HAVE_WAYLAND=$<BOOL:${WITH_WAYLAND}>)
++
+ 
+ if(HAVE_X11)
+     if(TARGET Qt6::Gui)
+@@ -84,7 +88,7 @@
+     endif()
+ endif()
+ 
+-if(KWayland_FOUND)
++if(WITH_WAYLAND AND KWayland_FOUND)
+   target_link_libraries(yakuake Plasma::KWaylandClient)
+ endif()
+ 
+diff '--color=auto' -uPNr -x .clang-format a/app/config/appearancesettings.cpp b/app/config/appearancesettings.cpp
+--- a/app/config/appearancesettings.cpp	2026-12-03 17:28:03.000000000 +0000
++++ b/app/config/appearancesettings.cpp	2026-12-30 20:36:52.425496886 +0000
+@@ -203,7 +203,11 @@
+     else
+         return;
+ 
+-    m_installSkinFile.open();
++    if (!m_installSkinFile.open()) {
++        qWarning() << "Failed to open temporary skin file:" << m_installSkinFile.errorString();
++        cleanupAfterInstall();
++        return;
++    }
+ 
+     KIO::CopyJob *job = KIO::copy(skinUrl, QUrl::fromLocalFile(m_installSkinFile.fileName()), KIO::JobFlag::HideProgressInfo | KIO::JobFlag::Overwrite);
+     connect(job, &KIO::CopyJob::result, [=, this](KJob *job) {
+diff '--color=auto' -uPNr -x .clang-format a/app/mainwindow.cpp b/app/mainwindow.cpp
+--- a/app/mainwindow.cpp	2026-12-03 17:28:03.000000000 +0000
++++ b/app/mainwindow.cpp	2026-12-30 20:06:40.498897480 +0000
+@@ -54,10 +54,18 @@
+ #include <fixx11h.h>
+ #endif
+ 
++#if HAVE_WAYLAND
+ #include <KWayland/Client/connection_thread.h>
++#endif
++#if HAVE_WAYLAND
+ #include <KWayland/Client/plasmashell.h>
++#endif
++#if HAVE_WAYLAND
+ #include <KWayland/Client/registry.h>
++#endif
++#if HAVE_WAYLAND
+ #include <KWayland/Client/surface.h>
++#endif
+ 
+ #include "outputorderwatcher.h"
+ 
+@@ -149,6 +157,7 @@
+     delete m_skin;
+ }
+ 
++#if HAVE_WAYLAND
+ void MainWindow::initWayland()
+ {
+     if (!m_isWayland) {
+@@ -172,7 +181,11 @@
+     registry->setup();
+     connection->roundtrip();
+ }
++#else
++void MainWindow::initWayland() {}
++#endif
+ 
++#if HAVE_WAYLAND
+ void MainWindow::initWaylandSurface()
+ {
+     if (m_plasmaShellSurface) {
+@@ -189,6 +202,9 @@
+         m_plasmaShellSurface->setSkipSwitcher(true);
+     }
+ }
++#else
++void MainWindow::initWaylandSurface() {}
++#endif
+ 
+ bool MainWindow::queryClose()
+ {
+@@ -988,6 +1004,7 @@
+ 
+ void MainWindow::applyWindowProperties()
+ {
++#if HAVE_WAYLAND
+     if (m_isX11) {
+         if (Settings::keepOpen() && !Settings::keepAbove()) {
+             KX11Extras::clearState(winId(), NET::KeepAbove);
+@@ -1005,6 +1022,7 @@
+ 
+     winId(); // make sure windowHandle() is created
+     KWindowEffects::enableBlurBehind(windowHandle(), m_sessionStack->wantsBlur());
++#endif
+ }
+ 
+ void MainWindow::applyWindowGeometry()
+@@ -1510,6 +1528,7 @@
+ 
+ void MainWindow::sharedAfterHideWindow()
+ {
++#if HAVE_WAYLAND
+     if (!Settings::rememberFullscreen()) {
+         m_actionCollection->action(QStringLiteral("view-full-screen"))->setChecked(false);
+         m_isFullscreen = false;
+@@ -1522,6 +1541,7 @@
+     m_plasmaShellSurface = nullptr;
+ 
+     Q_EMIT windowClosed();
++#endif
+ }
+ 
+ void MainWindow::activate()
+diff '--color=auto' -uPNr -x .clang-format a/app/outputorderwatcher.cpp b/app/outputorderwatcher.cpp
+--- a/app/outputorderwatcher.cpp	2026-12-03 17:28:03.000000000 +0000
++++ b/app/outputorderwatcher.cpp	2026-12-30 20:33:16.355504906 +0000
+@@ -14,10 +14,13 @@
+ 
+ #include <KWindowSystem>
+ 
++#if HAVE_WAYLAND
+ #include "qwayland-kde-output-order-v1.h"
+ #include <QtWaylandClient/QWaylandClientExtension>
+ #include <QtWaylandClient/QtWaylandClientVersion>
+ 
++#endif
++
+ #if HAVE_X11
+ #include <X11/Xlib.h>
+ #include <xcb/randr.h>
+@@ -27,6 +30,7 @@
+ template<typename T>
+ using ScopedPointer = QScopedPointer<T, QScopedPointerPodDeleter>;
+ 
++#if HAVE_WAYLAND
+ class WaylandOutputOrder : public QWaylandClientExtensionTemplate<WaylandOutputOrder, &QtWayland::kde_output_order_v1::destroy>,
+                            public QtWayland::kde_output_order_v1
+ {
+@@ -67,6 +71,8 @@
+     bool m_done = true;
+ };
+ 
++#endif // HAVE_WAYLAND
++
+ OutputOrderWatcher::OutputOrderWatcher(QObject *parent)
+     : QObject(parent)
+ {
+@@ -91,11 +97,13 @@
+ #if HAVE_X11
+     if (KWindowSystem::isPlatformX11()) {
+         return new X11OutputOrderWatcher(parent);
+-    } else
++    }
+ #endif
+-        if (KWindowSystem::isPlatformWayland()) {
++#if HAVE_WAYLAND
++    if (KWindowSystem::isPlatformWayland()) {
+         return new WaylandOutputOrderWatcher(parent);
+     }
++#endif
+     // return default impl that does something at least
+     return new OutputOrderWatcher(parent);
+ }
+@@ -319,8 +327,12 @@
+         free(error);
+     }
+ }
+-#endif
+ 
++
++
++#endif // HAVE_X11
++
++#if HAVE_WAYLAND
+ WaylandOutputOrderWatcher::WaylandOutputOrderWatcher(QObject *parent)
+     : OutputOrderWatcher(parent)
+ {
+@@ -383,6 +395,10 @@
+     }
+ }
+ 
++
++
++#endif // HAVE_WAYLAND
++
+ #include "outputorderwatcher.moc"
+ 
+ #include "moc_outputorderwatcher.cpp"
+diff '--color=auto' -uPNr -x .clang-format a/app/outputorderwatcher.h b/app/outputorderwatcher.h
+--- a/app/outputorderwatcher.h	2026-12-03 17:28:03.000000000 +0000
++++ b/app/outputorderwatcher.h	2026-12-30 20:34:11.995502840 +0000
+@@ -100,6 +100,7 @@
+ };
+ #endif
+ 
++#if HAVE_WAYLAND
+ class WaylandOutputOrderWatcher : public OutputOrderWatcher
+ {
+     Q_OBJECT
+@@ -111,3 +112,4 @@
+     bool hasAllScreens() const;
+     QStringList m_pendingOutputOrder;
+ };
++#endif // HAVE_WAYLAND

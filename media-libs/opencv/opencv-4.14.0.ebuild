@@ -3,7 +3,7 @@
 
 EAPI=8
 
-PYTHON_COMPAT=( python3_{12..14} )
+PYTHON_COMPAT=( python3_{12..15} )
 
 inherit flag-o-matic multilib multiprocessing toolchain-funcs
 inherit cuda java-pkg-opt-2 cmake-multilib python-r1 virtualx xdg-utils
@@ -387,10 +387,8 @@ PATCHES=(
 	# "${FILESDIR}/${PN}_contrib-4.8.1-rgbd.patch"
 
 	# "${FILESDIR}/${PN}_contrib-4.8.1-NVIDIAOpticalFlowSDK-2.0.tar.gz.patch"
-	
-	#ffmpeg 9 patch
-	${FILESDIR}/${PN}-ffmpeg9.patch
-
+	# FFMPEG 9.x fix from fedora
+	"${FILESDIR}/opencv-ffmpeg9.patch"
 )
 
 cuda_get_host_compiler() {

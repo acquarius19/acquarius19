@@ -1,0 +1,2245 @@
+diff '--color=auto' -uPNr -x .clang-format a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-12-03 16:45:41.000000000 +0000
++++ b/CMakeLists.txt	2026-12-30 21:12:51.062083419 +0000
+@@ -16,6 +16,10 @@
+ 
+ project(kclock VERSION ${RELEASE_SERVICE_VERSION})
+ 
++
++option(WITH_WAYLAND "Enable Qt6WaylandClient Wayland integration" ON)
++set(KCLOCK_HAVE_WAYLAND FALSE)
++
+ option(BUILD_PLASMOID "Build Plasmoid" ON)
+ 
+ option(KCLOCK_BUILD_SHELL_OVERLAY "Enable building of lockscreen overlay functionality" ON)
+@@ -52,18 +56,37 @@
+ )
+ 
+ find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS
+-    Core
+-    Gui
+-    Quick
+-    Test
+-    Svg
+-    QuickControls2
+-    Multimedia
+-    DBus
+-    WaylandClient
+-    Widgets
++ Core
++ Gui
++ Quick
++ Test
++ Svg
++ QuickControls2
++ Multimedia
++ DBus
++ Widgets
+ )
+ 
++if(WITH_WAYLAND)
++    find_package(Qt6 ${QT_MIN_VERSION} CONFIG OPTIONAL_COMPONENTS )
++
++if(WITH_WAYLAND)
++    find_package(Qt6 ${QT_MIN_VERSION} CONFIG OPTIONAL_COMPONENTS)
++    if(Qt6WaylandClient_FOUND)
++        set(KCLOCK_HAVE_WAYLAND TRUE)
++    else()
++        message(WARNING "WITH_WAYLAND=ON, but Qt6WaylandClient was not found; building without Wayland client support.")
++    endif()
++endif()
++
++    if(Qt6WaylandClient_FOUND)
++        set(KCLOCK_HAVE_WAYLAND TRUE)
++    else()
++        message(WARNING "WITH_WAYLAND=ON, but Qt6WaylandClient was not found; building without Wayland client support.")
++    endif()
++endif()
++
++
+ find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS
+     Config
+     I18n
+@@ -80,11 +103,20 @@
+     find_package(Plasma REQUIRED)
+ endif()
+ 
+-find_package(WaylandProtocols 1.21 REQUIRED)
++if(WITH_WAYLAND)
++    find_package(WaylandProtocols 1.21 REQUIRED)
++    if(WaylandProtocols_FOUND)
++        set(KCLOCK_HAVE_WAYLAND_PROTOCOLS TRUE)
++    endif()
++endif()
+ 
+ if (Qt6WaylandClient_VERSION VERSION_GREATER_EQUAL "6.10.0")
+     find_package(Qt6WaylandClientPrivate ${REQUIRED_QT_VERSION} REQUIRED NO_MODULE)
+ endif()
++if(KCLOCK_HAVE_WAYLAND AND KCLOCK_HAVE_WAYLAND_PROTOCOLS)
++    add_compile_definitions(KCLOCK_HAVE_WAYLAND=1)
++endif()
++
+ 
+ find_package(KF6KirigamiAddons 0.6 REQUIRED)
+ 
+diff '--color=auto' -uPNr -x .clang-format a/CMakeLists.txt.bak b/CMakeLists.txt.bak
+--- a/CMakeLists.txt.bak	1970-01-01 00:00:00.000000000 +0000
++++ b/CMakeLists.txt.bak	2026-12-30 21:09:52.565423380 +0000
+@@ -0,0 +1,115 @@
++#
++# Copyright 2020 Han Young <hanyoung@protonmail.com>
++# Copyright 2020-2021 Devin Lin <devin@kde.org>
++#
++# SPDX-License-Identifier: GPL-2.0-or-later
++#
++
++cmake_minimum_required(VERSION 3.16)
++set(CMAKE_CXX_STANDARD 17)
++
++# KDE Applications version, managed by release script.
++set(RELEASE_SERVICE_VERSION_MAJOR "26")
++set(RELEASE_SERVICE_VERSION_MINOR "12")
++set(RELEASE_SERVICE_VERSION_MICRO "0")
++set(RELEASE_SERVICE_VERSION "${RELEASE_SERVICE_VERSION_MAJOR}.${RELEASE_SERVICE_VERSION_MINOR}.${RELEASE_SERVICE_VERSION_MICRO}")
++
++project(kclock VERSION ${RELEASE_SERVICE_VERSION})
++
++option(BUILD_PLASMOID "Build Plasmoid" ON)
++
++option(KCLOCK_BUILD_SHELL_OVERLAY "Enable building of lockscreen overlay functionality" ON)
++if (KCLOCK_BUILD_SHELL_OVERLAY)
++    add_definitions(-DKCLOCK_BUILD_SHELL_OVERLAY)
++endif() # KCLOCK_BUILD_SHELL_OVERLAY
++
++set(KF_MIN_VERSION "6.8.0")
++set(QT_MIN_VERSION "6.5.0")
++
++find_package(ECM ${KF_MIN_VERSION} REQUIRED NO_MODULE)
++
++set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
++
++# only enable QML debugging on debug builds
++set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -DQT_QML_DEBUG ")
++
++include(FeatureSummary)
++include(ECMSetupVersion)
++include(ECMFindQmlModule)
++include(ECMConfiguredInstall)
++include(KDEInstallDirs)
++include(KDECMakeSettings)
++include(KDECompilerSettings NO_POLICY_SCOPE)
++include(KDEClangFormat)
++include(KDEGitCommitHooks)
++include(ECMDeprecationSettings)
++include(ECMQtDeclareLoggingCategory)
++include(ECMQmlModule)
++
++ecm_setup_version(${PROJECT_VERSION}
++    VARIABLE_PREFIX KCLOCK
++    VERSION_HEADER ${CMAKE_CURRENT_BINARY_DIR}/version.h
++)
++
++find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS
++    Core
++    Gui
++    Quick
++    Test
++    Svg
++    QuickControls2
++    Multimedia
++    DBus
++    WaylandClient
++    Widgets
++)
++
++find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS
++    Config
++    I18n
++    CoreAddons
++    Kirigami
++    Notifications
++    DBusAddons
++    Crash
++    StatusNotifierItem
++    Svg
++)
++if (BUILD_PLASMOID)
++    find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS KIO JobWidgets)
++    find_package(Plasma REQUIRED)
++endif()
++
++find_package(WaylandProtocols 1.21 REQUIRED)
++
++if (Qt6WaylandClient_VERSION VERSION_GREATER_EQUAL "6.10.0")
++    find_package(Qt6WaylandClientPrivate ${REQUIRED_QT_VERSION} REQUIRED NO_MODULE)
++endif()
++
++find_package(KF6KirigamiAddons 0.6 REQUIRED)
++
++ki18n_install(po)
++ecm_set_disabled_deprecation_versions(QT 6.10.0
++    KF 6.17.0
++)
++
++add_subdirectory(src)
++
++configure_file(org.kde.kclock.desktop.in ${CMAKE_CURRENT_BINARY_DIR}/org.kde.kclock.desktop @ONLY)
++install(FILES ${CMAKE_CURRENT_BINARY_DIR}/org.kde.kclock.desktop DESTINATION ${KDE_INSTALL_APPDIR})
++install(FILES org.kde.kclockd-autostart.desktop DESTINATION ${KDE_INSTALL_AUTOSTARTDIR})
++install(FILES org.kde.kclock.appdata.xml DESTINATION ${KDE_INSTALL_METAINFODIR})
++install(FILES org.kde.kclock.svg DESTINATION ${KDE_INSTALL_FULL_ICONDIR}/hicolor/scalable/apps/)
++install(FILES kclockd.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
++
++# Flatpak exports needs the desktop file to be the app ID
++install(FILES kclock-runner.desktop DESTINATION ${KDE_INSTALL_DATAROOTDIR}/krunner/dbusplugins RENAME org.kde.kclock.desktop)
++
++ecm_install_configured_files(INPUT org.kde.kclockd.service.in DESTINATION ${KDE_INSTALL_DBUSSERVICEDIR} @ONLY)
++
++feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)
++
++# add clang-format target for all our real source files
++file(GLOB_RECURSE ALL_CLANG_FORMAT_SOURCE_FILES *.cpp *.h *.hpp)
++kde_clang_format(${ALL_CLANG_FORMAT_SOURCE_FILES})
++kde_configure_git_pre_commit_hook(CHECKS CLANG_FORMAT)
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/CMakeLists.txt b/src/kclock/CMakeLists.txt
+--- a/src/kclock/CMakeLists.txt	2026-12-03 16:45:41.000000000 +0000
++++ b/src/kclock/CMakeLists.txt	2026-12-30 21:22:07.148729444 +0000
+@@ -33,10 +33,6 @@
+     windowexposure.cpp
+     windowexposure.h
+ 
+-    wayland/pipshellsurface.cpp
+-    wayland/pipshellsurface.h
+-    wayland/WaylandAboveLockscreen.cpp
+-    wayland/WaylandAboveLockscreen.h
+     utils/LockscreenUtils.cpp
+     utils/LockscreenUtils.h
+     pipwindow.cpp
+@@ -114,6 +110,7 @@
+     qml/time/TimePageDelegate.qml
+ )
+ 
++if(KCLOCK_HAVE_WAYLAND_PROTOCOLS)
+ qt6_generate_wayland_protocol_client_sources(kclock
+     PRIVATE_CODE
+     FILES
+@@ -121,13 +118,14 @@
+         ${WaylandProtocols_DATADIR}/stable/xdg-shell/xdg-shell.xml
+         ${Wayland_DATADIR}/wayland.xml
+ )
++endif()
+ 
+ 
+-if (KCLOCK_BUILD_SHELL_OVERLAY)
+-    find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED Gui WaylandClient)
++if(WITH_WAYLAND AND KCLOCK_BUILD_SHELL_OVERLAY)
++    find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED Gui)
+ 
+     if (Qt6Gui_VERSION VERSION_GREATER_EQUAL "6.10.0")
+-        find_package(Qt6 REQUIRED COMPONENTS GuiPrivate WaylandClientPrivate)
++        find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
+     else()
+         find_package(Qt6Gui ${QT_MIN_VERSION} CONFIG REQUIRED Private)
+         find_package(Qt6WaylandClient ${QT_MIN_VERSION} COMPONENTS CONFIG REQUIRED Private)
+@@ -148,11 +146,20 @@
+     )
+ 
+ endif() # KCLOCK_BUILD_SHELL_OVERLAY
++
++if(KCLOCK_HAVE_WAYLAND)
++    target_sources(kclock PRIVATE
++        wayland/pipshellsurface.cpp
++        wayland/pipshellsurface.h
++        wayland/WaylandAboveLockscreen.cpp
++        wayland/WaylandAboveLockscreen.h
++    )
++endif()
+ target_link_libraries(kclock PRIVATE
+     Qt6::Qml
+     Qt6::Gui
+     Qt6::QuickControls2
+-    Qt6::WaylandClientPrivate
++    $<$<BOOL:${KCLOCK_HAVE_WAYLAND}>:Qt6::WaylandClientPrivate>
+     Qt6::Widgets
+     Qt6::Multimedia
+     KF6::I18n
+@@ -166,23 +173,29 @@
+     KirigamiApp
+ )
+ 
+-if(KCLOCK_BUILD_SHELL_OVERLAY)
+-    
+-    target_link_libraries(kclock PRIVATE
+-        Qt6::GuiPrivate
+-        Qt6::WaylandClient
+-        Wayland::Client
+-        KF6::WindowSystem
+-    )
++if(WITH_WAYLAND AND KCLOCK_BUILD_SHELL_OVERLAY)
++    set(_kclock_overlay_libs KF6::WindowSystem)
++    if(TARGET Qt6::GuiPrivate)
++        list(APPEND _kclock_overlay_libs Qt6::GuiPrivate)
++    endif()
++    if(TARGET Qt6::WaylandClient)
++        list(APPEND _kclock_overlay_libs Qt6::WaylandClient)
++    endif()
++    if(TARGET Wayland::Client)
++        list(APPEND _kclock_overlay_libs Wayland::Client)
++    endif()
++    target_link_libraries(kclock PRIVATE ${_kclock_overlay_libs})
+ 
+     if (Qt6_VERSION VERSION_GREATER_EQUAL "6.8.0")
+         set(private_code_option  "PRIVATE_CODE")
+     endif()
+ 
+-    qt6_generate_wayland_protocol_client_sources(kclock FILES
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-lockscreen-overlay-v1.xml
+-        ${private_code_option}
+-    )
++    if(WITH_WAYLAND AND COMMAND qt6_generate_wayland_protocol_client_sources)
++        qt6_generate_wayland_protocol_client_sources(kclock FILES
++            ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-lockscreen-overlay-v1.xml
++            ${private_code_option}
++        )
++    endif()
+ 
+ endif() # KCLOCK_BUILD_SHELL_OVERLAY
+ target_include_directories(kclock PRIVATE ${CMAKE_BINARY_DIR})
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/CMakeLists.txt.bak b/src/kclock/CMakeLists.txt.bak
+--- a/src/kclock/CMakeLists.txt.bak	1970-01-01 00:00:00.000000000 +0000
++++ b/src/kclock/CMakeLists.txt.bak	2026-12-30 21:09:52.568756712 +0000
+@@ -0,0 +1,189 @@
++#
++# Copyright 2020 Han Young <hanyoung@protonmail.com>
++# Copyright 2020-2021 Devin Lin <devin@kde.org>
++#
++# SPDX-License-Identifier: GPL-2.0-or-later
++#
++
++set(kclock_SRCS
++    alarm.cpp
++    alarm.h
++    alarmmodel.cpp
++    alarmmodel.h
++    timer.cpp
++    timer.h
++    timermodel.cpp
++    timermodel.h
++    utilmodel.cpp
++    utilmodel.h
++    stopwatchtimer.cpp
++    stopwatchtimer.h
++    kclockformat.cpp
++    kclockformat.h
++    settingsmodel.cpp
++    settingsmodel.h
++    stopwatchmodel.cpp
++    stopwatchmodel.h
++    addlocationmodel.cpp
++    addlocationmodel.h
++    timerpresetmodel.cpp
++    timerpresetmodel.h
++    savedlocationsmodel.cpp
++    savedlocationsmodel.h
++    windowexposure.cpp
++    windowexposure.h
++
++    wayland/pipshellsurface.cpp
++    wayland/pipshellsurface.h
++    wayland/WaylandAboveLockscreen.cpp
++    wayland/WaylandAboveLockscreen.h
++    utils/LockscreenUtils.cpp
++    utils/LockscreenUtils.h
++    pipwindow.cpp
++    pipwindow.h
++    )
++
++# So we can share the enums.
++kconfig_add_kcfg_files(kclock_SRCS ../kclockd/kclockdsettings.kcfgc GENERATE_MOC)
++set(SettingsXML ${CMAKE_CURRENT_BINARY_DIR}/../kclockd/org.kde.kclockd.KClockSettings.xml)
++
++set(AlarmXML ${CMAKE_CURRENT_BINARY_DIR}/../kclockd/org.kde.kclockd.Alarm.xml)
++set(AlarmModelXML ${CMAKE_CURRENT_BINARY_DIR}/../kclockd/org.kde.kclockd.AlarmModel.xml)
++set(TimermModelXML ${CMAKE_CURRENT_BINARY_DIR}/../kclockd/org.kde.kclockd.TimerModel.xml)
++set(TimerXML ${CMAKE_CURRENT_BINARY_DIR}/../kclockd/org.kde.kclockd.Timer.xml)
++set(UtilityXML ${CMAKE_CURRENT_BINARY_DIR}/../kclockd/org.kde.kclockd.Utility.xml)
++
++qt_add_dbus_interface(kclock_SRCS ${SettingsXML} kclocksettingsinterface )
++qt_add_dbus_interface(kclock_SRCS ${AlarmXML} alarminterface )
++qt_add_dbus_interface(kclock_SRCS ${AlarmModelXML} alarmmodelinterface )
++qt_add_dbus_interface(kclock_SRCS ${TimermModelXML} timermodelinterface )
++qt_add_dbus_interface(kclock_SRCS ${TimerXML} timerinterface )
++qt_add_dbus_interface(kclock_SRCS ${UtilityXML} utilityinterface )
++
++add_executable(kclock main.cpp ${kclock_SRCS} ${RESOURCES})
++add_dependencies(kclock kclockd)
++
++set_source_files_properties(qml/components/PipHandler.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
++
++ecm_add_qml_module(kclock URI org.kde.kclock QML_FILES
++    qml/Main.qml
++
++    qml/alarm/AlarmForm.qml
++    qml/alarm/AlarmFormPage.qml
++    qml/alarm/AlarmListPage.qml
++    qml/alarm/AlarmListDelegate.qml
++    qml/alarm/AlarmRingingPopup.qml
++    qml/alarm/AlarmLockscreenPopup.qml
++
++    qml/components/SoundPickerPage.qml
++    qml/components/AboutPage.qml
++    qml/components/BottomToolbar.qml
++    qml/components/DialogComboBox.qml
++    qml/components/FooterToolBarButton.qml
++    qml/components/FloatingActionButton.qml
++    qml/components/PipHandler.qml
++    qml/components/Sidebar.qml
++    qml/components/TimePicker.qml
++    qml/components/TimePickerSpinBox.qml
++    qml/components/TimePickerSpinBoxButton.qml
++    qml/components/LockscreenAlertView.qml
++
++    qml/timer/PresetDurationButton.qml
++    qml/timer/TimerComponent.qml
++    qml/timer/TimerForm.qml
++    qml/timer/TimerFormDialog.qml
++    qml/timer/TimerListDelegate.qml
++    qml/timer/TimerListPage.qml
++    qml/timer/TimerPage.qml
++    qml/timer/TimerPipComponent.qml
++    qml/timer/TimerRingingPopup.qml
++    qml/timer/TimerLockscreenPopup.qml
++
++    qml/settings/SettingsPage.qml
++
++    qml/stopwatch/StopwatchPage.qml
++    qml/stopwatch/ClockDisplay.qml
++    qml/stopwatch/StopwatchPipComponent.qml
++
++    qml/time/AddLocationListView.qml
++    qml/time/AddLocationPage.qml
++    qml/time/AddLocationWrapper.qml
++    qml/time/AnalogClock.qml
++    qml/time/AnalogClockHand.qml
++    qml/time/TimePage.qml
++    qml/time/TimePageDelegate.qml
++)
++
++qt6_generate_wayland_protocol_client_sources(kclock
++    PRIVATE_CODE
++    FILES
++        ${CMAKE_CURRENT_SOURCE_DIR}/wayland/xx-pip-v1.xml
++        ${WaylandProtocols_DATADIR}/stable/xdg-shell/xdg-shell.xml
++        ${Wayland_DATADIR}/wayland.xml
++)
++
++
++if (KCLOCK_BUILD_SHELL_OVERLAY)
++    find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED Gui WaylandClient)
++
++    if (Qt6Gui_VERSION VERSION_GREATER_EQUAL "6.10.0")
++        find_package(Qt6 REQUIRED COMPONENTS GuiPrivate WaylandClientPrivate)
++    else()
++        find_package(Qt6Gui ${QT_MIN_VERSION} CONFIG REQUIRED Private)
++        find_package(Qt6WaylandClient ${QT_MIN_VERSION} COMPONENTS CONFIG REQUIRED Private)
++    endif()
++
++    find_package(Wayland REQUIRED)
++    find_package(PlasmaWaylandProtocols 1.8 CONFIG)
++    find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS WindowSystem)
++    set_package_properties(PlasmaWaylandProtocols PROPERTIES
++        TYPE REQUIRED
++        PURPOSE "Collection of Plasma-specific Wayland protocols"
++        URL "https://invent.kde.org/libraries/plasma-wayland-protocols/"
++    )
++    find_package(QtWaylandScanner)
++    set_package_properties(QtWaylandScanner PROPERTIES
++        TYPE REQUIRED
++        PURPOSE "Required for building with Wayland above-lock-screen support"
++    )
++
++endif() # KCLOCK_BUILD_SHELL_OVERLAY
++target_link_libraries(kclock PRIVATE
++    Qt6::Qml
++    Qt6::Gui
++    Qt6::QuickControls2
++    Qt6::WaylandClientPrivate
++    Qt6::Widgets
++    Qt6::Multimedia
++    KF6::I18n
++    KF6::ConfigCore
++    KF6::ConfigGui
++    KF6::CoreAddons
++    KF6::DBusAddons
++    KF6::Crash
++    KF6::I18nQml
++    KF6::Svg
++    KirigamiApp
++)
++
++if(KCLOCK_BUILD_SHELL_OVERLAY)
++    
++    target_link_libraries(kclock PRIVATE
++        Qt6::GuiPrivate
++        Qt6::WaylandClient
++        Wayland::Client
++        KF6::WindowSystem
++    )
++
++    if (Qt6_VERSION VERSION_GREATER_EQUAL "6.8.0")
++        set(private_code_option  "PRIVATE_CODE")
++    endif()
++
++    qt6_generate_wayland_protocol_client_sources(kclock FILES
++        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-lockscreen-overlay-v1.xml
++        ${private_code_option}
++    )
++
++endif() # KCLOCK_BUILD_SHELL_OVERLAY
++target_include_directories(kclock PRIVATE ${CMAKE_BINARY_DIR})
++install(TARGETS kclock ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/addlocationmodel.cpp b/src/kclock/addlocationmodel.cpp
+--- a/src/kclock/addlocationmodel.cpp	2026-12-03 16:45:41.000000000 +0000
++++ b/src/kclock/addlocationmodel.cpp	2026-12-30 21:36:25.808697570 +0000
+@@ -168,7 +168,12 @@
+     }
+ 
+     m_query = query;
++#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
++    beginFilterChange();
++    endFilterChange(QSortFilterProxyModel::Direction::Rows);
++#else
+     invalidateFilter();
++#endif
+     Q_EMIT queryChanged(query);
+ }
+ 
+@@ -179,7 +184,7 @@
+     const QModelIndex locationIndex = index(row, 0);
+     const QString ianaId = locationIndex.data(AddLocationModel::IdRole).toString().replace(QStringLiteral(" "), QStringLiteral("_"));
+     timezoneGroup.writeEntry(ianaId, true);
+-    config->sync();
++    config->syncNow();
+ 
+     AddLocationModel::instance()->updateAddedLocations();
+     SavedLocationsModel::instance()->load();
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/main.cpp b/src/kclock/main.cpp
+--- a/src/kclock/main.cpp	2026-12-03 16:45:41.000000000 +0000
++++ b/src/kclock/main.cpp	2026-12-30 21:26:41.135385940 +0000
+@@ -11,7 +11,9 @@
+ #include "utilityinterface.h"
+ #include "utils/LockscreenUtils.h"
+ #include "version.h"
++#if defined(KCLOCK_HAVE_WAYLAND)
+ #include "wayland/WaylandAboveLockscreen.h"
++#endif
+ 
+ #include <KAboutData>
+ #include <KConfig>
+@@ -153,11 +155,13 @@
+             }
+         }
+ 
++#if defined(KCLOCK_HAVE_WAYLAND)
+         if (lockscreenWindow) {
+             WaylandAboveLockscreen overlay;
+             allowAboveLockscreen(lockscreenWindow, &overlay);
+             raiseWindow(lockscreenWindow);
+         }
++#endif
+     }
+ #endif
+     if (mainWindow) {
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/main.cpp.bak b/src/kclock/main.cpp.bak
+--- a/src/kclock/main.cpp.bak	1970-01-01 00:00:00.000000000 +0000
++++ b/src/kclock/main.cpp.bak	2026-12-30 21:09:52.572090047 +0000
+@@ -0,0 +1,187 @@
++/*
++ * Copyright 2020 Han Young <hanyoung@protonmail.com>
++ * Copyright 2020 Devin Lin <espidev@gmail.com>
++ * Copyright 2019 Nick Reitemeyer <nick.reitemeyer@web.de>
++ * Copyright 2025 Tushar Gupta <tushar.197712@gmail.com>
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++
++#include "kclockdsettings.h"
++#include "utilityinterface.h"
++#include "utils/LockscreenUtils.h"
++#include "version.h"
++#include "wayland/WaylandAboveLockscreen.h"
++
++#include <KAboutData>
++#include <KConfig>
++#include <KCrash>
++#include <KLocalizedContext>
++#include <KLocalizedQmlContext>
++#include <KLocalizedString>
++#include <KirigamiAddons/App/KirigamiAppDefaults>
++
++#include <KDBusService>
++
++#include <QApplication>
++#include <QCommandLineParser>
++#include <QDBusConnection>
++#include <QDBusMessage>
++#include <QMetaObject>
++#include <QQmlApplicationEngine>
++#include <QQmlContext>
++#include <QQuickStyle>
++#include <QQuickWindow>
++#include <QStringLiteral>
++
++int main(int argc, char *argv[])
++{
++    QApplication app(argc, argv);
++
++    KLocalizedString::setApplicationDomain("kclock");
++    KAboutData aboutData(QStringLiteral("kclock"),
++                         QStringLiteral("Clock"),
++                         QStringLiteral(KCLOCK_VERSION_STRING),
++                         i18n("Set alarms and timers, use a stopwatch, and manage world clocks"),
++                         KAboutLicense::GPL,
++                         i18n("© 2020–2026 KDE Community"));
++    aboutData.setBugAddress("https://bugs.kde.org/describecomponents.cgi?product=KClock");
++    aboutData.addAuthor(i18n("Devin Lin"), QString(), QStringLiteral("devin@kde.org"));
++    aboutData.addAuthor(i18n("Han Young"), QString(), QStringLiteral("hanyoung@protonmail.com"));
++    aboutData.addAuthor(i18n("Kai Uwe Broulik"), i18nc("Author", "Desktop Integration"), QStringLiteral("kde@broulik.de"));
++    KAboutData::setApplicationData(aboutData);
++
++    KirigamiAppDefaults::apply(&app);
++
++    QCommandLineParser parser;
++    aboutData.setupCommandLine(&parser);
++    QCommandLineOption pageOption(QStringLiteral("page"), i18n("Select opened page"), QStringLiteral("page"));
++    parser.addOption(pageOption);
++    QCommandLineOption newWindowOption(QStringLiteral("new-window"), i18n("Explicitly open a new Clock window"));
++    parser.addOption(newWindowOption);
++    QCommandLineOption alarmLockscreenPopupOption(QStringLiteral("alarm-lockscreen-popup"),
++                                                  QStringLiteral("Open alarm popup on lockscreen using specific alarm id."),
++                                                  QStringLiteral("alarm-id"));
++    parser.addOption(alarmLockscreenPopupOption);
++    QCommandLineOption timerLockscreenPopupOption(QStringLiteral("timer-lockscreen-popup"),
++                                                  QStringLiteral("Open timer popup on lockscreen using specific timer id."),
++                                                  QStringLiteral("timer-id"));
++    parser.addOption(timerLockscreenPopupOption);
++    parser.process(app);
++    aboutData.processCommandLine(&parser);
++
++    bool isAlarmPopup = parser.isSet(alarmLockscreenPopupOption);
++    bool isTimerPopup = parser.isSet(timerLockscreenPopupOption);
++    bool isPopupMode = isAlarmPopup || isTimerPopup;
++
++    QString popupId;
++
++    if (isAlarmPopup) {
++        popupId = parser.value(alarmLockscreenPopupOption);
++        qDebug() << "Starting in alarm popup mode with ID:" << popupId;
++    } else if (isTimerPopup) {
++        popupId = parser.value(timerLockscreenPopupOption);
++        qDebug() << "Starting in timer popup mode with ID:" << popupId;
++    }
++
++    // ~~~~ DBus setup ~~~~
++
++    const KDBusService::StartupOption serviceOptions = (parser.isSet(newWindowOption) || isPopupMode) ? KDBusService::Multiple : KDBusService::Unique;
++    KDBusService service(serviceOptions);
++
++    // ensure kclockd is up with dbus autostart, any call will do
++    {
++        const QDBusMessage testMessage = QDBusMessage::createMethodCall(QStringLiteral("org.kde.kclockd"),
++                                                                        QStringLiteral("/"),
++                                                                        QStringLiteral("org.freedesktop.DBus.Peer"),
++                                                                        QStringLiteral("Ping"));
++        QDBusConnection::sessionBus().call(testMessage);
++    }
++
++    OrgKdePowerManagementInterface *interface =
++        new OrgKdePowerManagementInterface(QStringLiteral("org.kde.kclockd"), QStringLiteral("/Utility"), QDBusConnection::sessionBus());
++    interface->keepAlive();
++    QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, [interface] {
++        interface->canExit();
++    });
++
++    // ~~~ Qt application setup ~~~~
++
++    QQmlApplicationEngine engine;
++    KLocalization::setupLocalizedContext(&engine);
++
++    // ~~~~ Parse command line arguments ~~~~
++    const QString initialPage = parser.isSet(pageOption) ? parser.value(pageOption) : QStringLiteral("Time");
++
++    if (isAlarmPopup) {
++        // load alarm popup ui
++        engine.loadFromModule(QStringLiteral("org.kde.kclock"), QStringLiteral("AlarmLockscreenPopup"));
++    } else if (isTimerPopup) {
++        // load timer popup ui
++        engine.loadFromModule(QStringLiteral("org.kde.kclock"), QStringLiteral("TimerLockscreenPopup"));
++    } else {
++        // load main ui
++        engine.setInitialProperties({{QStringLiteral("initialPage"), initialPage}});
++        engine.loadFromModule(QStringLiteral("org.kde.kclock"), QStringLiteral("Main"));
++    }
++
++    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("org.kde.kclock")));
++
++    QQuickWindow *mainWindow = nullptr;
++    if (!isPopupMode) {
++        mainWindow = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
++        Q_ASSERT(mainWindow);
++    }
++
++#ifdef KCLOCK_BUILD_SHELL_OVERLAY
++    if (isPopupMode) {
++        QQuickWindow *lockscreenWindow = nullptr;
++        for (QObject *obj : engine.rootObjects()) {
++            QQuickWindow *window = qobject_cast<QQuickWindow *>(obj);
++            if (!window)
++                continue;
++
++            // check for alarm popup ui
++            if (isAlarmPopup && window->objectName() == QStringLiteral("AlarmLockscreenPopup")) {
++                lockscreenWindow = window;
++                lockscreenWindow->setProperty("alarmPopupId", QVariant::fromValue(popupId));
++            }
++            // check for timer popup ui
++            else if (isTimerPopup && window->objectName() == QStringLiteral("TimerLockscreenPopup")) {
++                lockscreenWindow = window;
++                lockscreenWindow->setProperty("timerPopupId", QVariant::fromValue(popupId));
++            }
++        }
++
++        if (lockscreenWindow) {
++            WaylandAboveLockscreen overlay;
++            allowAboveLockscreen(lockscreenWindow, &overlay);
++            raiseWindow(lockscreenWindow);
++        }
++    }
++#endif
++    if (mainWindow) {
++        mainWindow->setVisible(true);
++        QObject::connect(&service,
++                         &KDBusService::activateRequested,
++                         mainWindow,
++                         [&parser, mainWindow](const QStringList &arguments, const QString &workingDirectory) {
++                             Q_UNUSED(workingDirectory);
++                             parser.parse(arguments);
++
++                             if (parser.isSet(QStringLiteral("page"))) {
++                                 const QString pageName = parser.value(QStringLiteral("page"));
++                                 QVariant page;
++                                 QMetaObject::invokeMethod(mainWindow, "getPage", qReturnArg(page), QVariant(pageName));
++                                 if (page.isNull()) {
++                                     qWarning() << "Unknown page to switch to" << pageName;
++                                 } else {
++                                     QMetaObject::invokeMethod(mainWindow, "switchToPage", QVariant(page), QVariant(0));
++                                 }
++                             }
++
++                             mainWindow->requestActivate();
++                         });
++    }
++    return app.exec();
++}
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/pipwindow.cpp b/src/kclock/pipwindow.cpp
+--- a/src/kclock/pipwindow.cpp	2026-12-03 16:45:41.000000000 +0000
++++ b/src/kclock/pipwindow.cpp	2026-12-30 21:32:31.855372920 +0000
+@@ -6,7 +6,9 @@
+ 
+ #include "pipwindow.h"
+ 
++#if defined(KCLOCK_HAVE_WAYLAND)
+ #include "wayland/pipshellsurface.h"
++#endif
+ 
+ #include <optional>
+ 
+@@ -42,9 +44,12 @@
+     , d(new PipWindowPrivate(this))
+ {
+     setFlags(Qt::FramelessWindowHint);
++#if defined(KCLOCK_HAVE_WAYLAND)
+     if (qApp->nativeInterface<QNativeInterface::QWaylandApplication>()) {
+         PipShellIntegration::instance().assignPipRole(this); // for Wayland
+-    } else {
++    } else
++#endif
++    {
+         setFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint); // for X11
+     }
+     setColor(Qt::transparent);
+@@ -59,9 +64,12 @@
+ 
+ bool PipWindow::isSupported() const
+ {
++#if defined(KCLOCK_HAVE_WAYLAND)
+     if (qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>()) {
+         return PipShellIntegration::instance().xxPipShellAvailable();
+-    } else {
++    } else
++#endif
++    {
+         return true;
+     }
+ }
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/pipwindow.cpp.bak b/src/kclock/pipwindow.cpp.bak
+--- a/src/kclock/pipwindow.cpp.bak	1970-01-01 00:00:00.000000000 +0000
++++ b/src/kclock/pipwindow.cpp.bak	2026-12-30 21:09:52.572090047 +0000
+@@ -0,0 +1,221 @@
++/*
++ * SPDX-FileCopyrightText: 2025 David Edmundson <kde@davidedmundson.co.uk>
++ *
++ * SPDX-License-Identifier: LGPL-2.0-or-later
++ */
++
++#include "pipwindow.h"
++
++#include "wayland/pipshellsurface.h"
++
++#include <optional>
++
++#include <QGuiApplication>
++#include <QStyleHints>
++
++class PipWindowPrivate
++{
++public:
++    PipWindowPrivate(PipWindow *parent)
++        : q(parent)
++    {
++    }
++    PipWindow *q;
++
++    bool updateMouseCursor(const QPointF &globalMousePos);
++    void unsetMouseCursor();
++
++    Qt::Edges hitTest(const QPointF &pos);
++    QMargins margins = QMargins(10, 10, 10, 10);
++    std::optional<QPointF> lastPress;
++
++private:
++    bool overridingCursor = false;
++    bool hitTestLeft(const QPointF &pos);
++    bool hitTestRight(const QPointF &pos);
++    bool hitTestTop(const QPointF &pos);
++    bool hitTestBottom(const QPointF &pos);
++};
++
++PipWindow::PipWindow()
++    : QQuickWindow()
++    , d(new PipWindowPrivate(this))
++{
++    setFlags(Qt::FramelessWindowHint);
++    if (qApp->nativeInterface<QNativeInterface::QWaylandApplication>()) {
++        PipShellIntegration::instance().assignPipRole(this); // for Wayland
++    } else {
++        setFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint); // for X11
++    }
++    setColor(Qt::transparent);
++
++    // need to set windowContentMargins in sync with our shadow
++    //  or use plasma dialog shadows?
++}
++
++PipWindow::~PipWindow()
++{
++}
++
++bool PipWindow::isSupported() const
++{
++    if (qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>()) {
++        return PipShellIntegration::instance().xxPipShellAvailable();
++    } else {
++        return true;
++    }
++}
++
++// most of this (except move) is taken from libplasma's WindowResizeHandler
++// maybe that could be uplifted into frameworks
++
++bool PipWindow::event(QEvent *event)
++{
++    switch (event->type()) {
++    case QEvent::Enter: {
++        QEnterEvent *ee = static_cast<QEnterEvent *>(event);
++        d->updateMouseCursor(ee->globalPosition());
++        return false;
++    }
++    case QEvent::Leave:
++        d->lastPress.reset();
++        d->unsetMouseCursor();
++        return false;
++    case QEvent::HoverMove: {
++        auto *he = static_cast<QHoverEvent *>(event);
++        d->updateMouseCursor(he->globalPosition());
++        break;
++    }
++    case QEvent::MouseMove: {
++        QMouseEvent *me = static_cast<QMouseEvent *>(event);
++        d->updateMouseCursor(me->globalPosition());
++        if (me->buttons() && d->lastPress) {
++            if ((*d->lastPress - me->globalPosition()).manhattanLength() >= qGuiApp->styleHints()->startDragDistance()) {
++                startSystemMove();
++                d->lastPress.reset();
++            }
++        }
++    } break;
++    case QEvent::MouseButtonPress: {
++        QMouseEvent *me = static_cast<QMouseEvent *>(event);
++
++        const QPointF globalMousePos = me->globalPosition();
++        const Qt::Edges sides = d->hitTest(globalMousePos);
++        if (sides) {
++            startSystemResize(sides);
++            return true;
++        } else {
++            bool rc = QQuickWindow::event(event);
++            if (!me->isAccepted()) {
++                // startSystemMove only when distance exceeds startDragDistance.
++                d->lastPress = me->globalPosition();
++            }
++            return rc;
++        }
++    } break;
++    case QEvent::MouseButtonRelease: {
++        d->lastPress.reset();
++        break;
++    }
++    default:
++        break;
++    }
++
++    return QQuickWindow::event(event);
++}
++
++void PipWindowPrivate::unsetMouseCursor()
++{
++    if (overridingCursor) {
++        q->setCursor(Qt::ArrowCursor); // FIXME, clearly unset doesn't work very well...
++        q->unsetCursor();
++        overridingCursor = false;
++    }
++}
++
++bool PipWindowPrivate::updateMouseCursor(const QPointF &globalMousePos)
++{
++    Qt::Edges sides = hitTest(globalMousePos);
++    if (!sides) {
++        unsetMouseCursor();
++        return false;
++    }
++
++    if (sides == Qt::Edges(Qt::LeftEdge | Qt::TopEdge)) {
++        q->setCursor(Qt::SizeFDiagCursor);
++    } else if (sides == Qt::Edges(Qt::RightEdge | Qt::TopEdge)) {
++        q->setCursor(Qt::SizeBDiagCursor);
++    } else if (sides == Qt::Edges(Qt::LeftEdge | Qt::BottomEdge)) {
++        q->setCursor(Qt::SizeBDiagCursor);
++    } else if (sides == Qt::Edges(Qt::RightEdge | Qt::BottomEdge)) {
++        q->setCursor(Qt::SizeFDiagCursor);
++    } else if (sides.testFlag(Qt::TopEdge)) {
++        q->setCursor(Qt::SizeVerCursor);
++    } else if (sides.testFlag(Qt::LeftEdge)) {
++        q->setCursor(Qt::SizeHorCursor);
++    } else if (sides.testFlag(Qt::RightEdge)) {
++        q->setCursor(Qt::SizeHorCursor);
++    } else if (sides.testFlag(Qt::BottomEdge)) {
++        q->setCursor(Qt::SizeVerCursor);
++    } else {
++        q->setCursor(Qt::DragMoveCursor);
++    }
++
++    overridingCursor = true;
++    return true;
++}
++
++Qt::Edges PipWindowPrivate::hitTest(const QPointF &pos)
++{
++    bool left = hitTestLeft(pos);
++    bool right = hitTestRight(pos);
++    bool top = hitTestTop(pos);
++    bool bottom = hitTestBottom(pos);
++    Qt::Edges edges;
++    if (left) {
++        edges.setFlag(Qt::LeftEdge);
++    }
++    if (right) {
++        edges.setFlag(Qt::RightEdge);
++    }
++    if (bottom) {
++        edges.setFlag(Qt::BottomEdge);
++    }
++    if (top) {
++        edges.setFlag(Qt::TopEdge);
++    }
++
++    return edges;
++}
++
++// Dave, why are we using global positions here? Eww.
++
++bool PipWindowPrivate::hitTestLeft(const QPointF &pos)
++{
++    const QRect geometry = q->geometry();
++    const QRectF rect(geometry.x(), geometry.y(), margins.left(), geometry.height());
++    return rect.contains(pos);
++}
++
++bool PipWindowPrivate::hitTestRight(const QPointF &pos)
++{
++    const QRect geometry = q->geometry();
++    const QRectF rect(geometry.x() + geometry.width() - margins.right(), geometry.y(), margins.right(), geometry.height());
++    return rect.contains(pos);
++}
++
++bool PipWindowPrivate::hitTestTop(const QPointF &pos)
++{
++    const QRect geometry = q->geometry();
++    const QRectF rect(geometry.x(), geometry.y(), geometry.width(), margins.top());
++    return rect.contains(pos);
++}
++
++bool PipWindowPrivate::hitTestBottom(const QPointF &pos)
++{
++    const QRect geometry = q->geometry();
++    const QRectF rect(geometry.x(), geometry.y() + geometry.height() - margins.bottom(), geometry.width(), margins.bottom());
++    return rect.contains(pos);
++}
++
++#include "moc_pipwindow.cpp"
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/savedlocationsmodel.cpp b/src/kclock/savedlocationsmodel.cpp
+--- a/src/kclock/savedlocationsmodel.cpp	2026-12-03 16:45:41.000000000 +0000
++++ b/src/kclock/savedlocationsmodel.cpp	2026-12-30 21:36:25.808697570 +0000
+@@ -52,7 +52,7 @@
+     KConfigGroup timezoneGroup = config->group(TZ_CFG_GROUP);
+     QString ianaId = data(this->index(index, 0), SavedLocationsModel::IdRole).toString().replace(QStringLiteral(" "), QStringLiteral("_"));
+     timezoneGroup.deleteEntry(ianaId);
+-    config->sync();
++    config->syncNow();
+ 
+     AddLocationModel::instance()->updateAddedLocations();
+ 
+@@ -93,7 +93,7 @@
+ QVariant SavedLocationsModel::data(const QModelIndex &index, int role) const
+ {
+     const int row = index.row();
+-    if (row < 0 || row >= m_timeZones.size()) {
++    if (row < 0 || static_cast<std::size_t>(row) >= m_timeZones.size()) {
+         return {};
+     }
+ 
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/stopwatchmodel.cpp b/src/kclock/stopwatchmodel.cpp
+--- a/src/kclock/stopwatchmodel.cpp	2026-12-03 16:45:41.000000000 +0000
++++ b/src/kclock/stopwatchmodel.cpp	2026-12-30 21:35:08.675367100 +0000
+@@ -155,7 +155,7 @@
+ 
+     KConfigGroup group = KSharedConfig::openConfig()->group(STOPWATCH_MODEL_CONFIG_GROUP);
+     group.deleteEntry(STOPWATCH_LAPS_KEY);
+-    group.sync();
++    group.syncNow();
+ }
+ 
+ void StopwatchModel::load()
+@@ -202,7 +202,7 @@
+ 
+     KConfigGroup group = KSharedConfig::openConfig()->group(STOPWATCH_MODEL_CONFIG_GROUP);
+     group.writeEntry(STOPWATCH_LAPS_KEY, QString::fromUtf8(QJsonDocument(laps).toJson(QJsonDocument::Compact)));
+-    group.sync();
++    group.syncNow();
+ }
+ 
+ #include "moc_stopwatchmodel.cpp"
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/stopwatchtimer.cpp b/src/kclock/stopwatchtimer.cpp
+--- a/src/kclock/stopwatchtimer.cpp	2026-12-03 16:45:41.000000000 +0000
++++ b/src/kclock/stopwatchtimer.cpp	2026-12-30 21:35:08.675367100 +0000
+@@ -15,7 +15,9 @@
+ 
+ #include <limits>
+ 
++#if defined(KCLOCK_HAVE_WAYLAND)
+ #include "wayland/pipshellsurface.h"
++#endif
+ 
+ const int STOPWATCH_DISPLAY_INTERVAL = 41; // 24fps
+ const QString STOPWATCH_CONFIG_GROUP = QStringLiteral("Stopwatch");
+@@ -91,7 +93,7 @@
+ 
+     auto config = KSharedConfig::openConfig();
+     config->deleteGroup(STOPWATCH_CONFIG_GROUP);
+-    config->sync();
++    config->syncNow();
+ 
+     Q_EMIT stoppedChanged();
+     Q_EMIT pausedChanged();
+@@ -140,7 +142,7 @@
+         group.deleteEntry(STOPWATCH_REFERENCE_TIME_KEY);
+     }
+ 
+-    group.sync();
++    group.syncNow();
+ }
+ 
+ long long StopwatchTimer::elapsedTime() const
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/stopwatchtimer.cpp.bak b/src/kclock/stopwatchtimer.cpp.bak
+--- a/src/kclock/stopwatchtimer.cpp.bak	1970-01-01 00:00:00.000000000 +0000
++++ b/src/kclock/stopwatchtimer.cpp.bak	2026-12-30 21:09:52.575423380 +0000
+@@ -0,0 +1,214 @@
++// SPDX-FileCopyrightText: 2020 Han Young <hanyoung@protonmail.com>
++// SPDX-FileCopyrightText: 2020-2024 Devin Lin <devin@kde.org>
++// SPDX-FileCopyrightText: 2025 Kai Uwe Broulik <kde@broulik.de>
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++#include "stopwatchtimer.h"
++#include "utilmodel.h"
++
++#include <KConfigGroup>
++#include <KSharedConfig>
++
++#include <QDateTime>
++#include <QDebug>
++#include <QQmlEngine>
++
++#include <limits>
++
++#include "wayland/pipshellsurface.h"
++
++const int STOPWATCH_DISPLAY_INTERVAL = 41; // 24fps
++const QString STOPWATCH_CONFIG_GROUP = QStringLiteral("Stopwatch");
++const QString STOPWATCH_ELAPSED_KEY = QStringLiteral("elapsedTime");
++const QString STOPWATCH_REFERENCE_TIME_KEY = QStringLiteral("referenceTime");
++const QString STOPWATCH_STATE_KEY = QStringLiteral("state");
++const QString STOPWATCH_RUNNING_STATE = QStringLiteral("running");
++const QString STOPWATCH_PAUSED_STATE = QStringLiteral("paused");
++
++StopwatchTimer *StopwatchTimer::instance()
++{
++    static StopwatchTimer *timer = new StopwatchTimer;
++    return timer;
++}
++
++StopwatchTimer *StopwatchTimer::create(QQmlEngine *qmlEngine, QJSEngine *jsEngine)
++{
++    Q_UNUSED(qmlEngine);
++    Q_UNUSED(jsEngine);
++    auto *timer = instance();
++    QQmlEngine::setObjectOwnership(timer, QQmlEngine::CppOwnership);
++    return timer;
++}
++
++StopwatchTimer::StopwatchTimer(QObject *parent)
++    : QObject(parent)
++{
++    m_reportTimer.setInterval(STOPWATCH_DISPLAY_INTERVAL);
++    m_reportTimer.callOnTimeout(this, &StopwatchTimer::timeChanged);
++
++    loadState();
++}
++
++bool StopwatchTimer::paused() const
++{
++    return !m_elapsedTimer.isValid() && m_pausedTime.has_value();
++}
++
++bool StopwatchTimer::stopped() const
++{
++    return !m_elapsedTimer.isValid() && !m_pausedTime.has_value();
++}
++
++void StopwatchTimer::toggle()
++{
++    if (m_elapsedTimer.isValid()) {
++        // pause.
++        m_pausedTime = m_pausedTime.value_or(0) + m_elapsedTimer.elapsed();
++        m_elapsedTimer.invalidate();
++        Q_EMIT pausedChanged();
++        m_reportTimer.stop();
++        saveState();
++        Q_EMIT timeChanged();
++    } else {
++        // start or resume.
++        m_elapsedTimer.start();
++        if (m_pausedTime) {
++            Q_EMIT pausedChanged();
++        } else {
++            Q_EMIT stoppedChanged();
++        }
++        m_reportTimer.start();
++        saveState();
++        Q_EMIT timeChanged();
++    }
++}
++
++void StopwatchTimer::reset()
++{
++    m_elapsedTimer.invalidate();
++    m_pausedTime.reset();
++    m_reportTimer.stop();
++
++    auto config = KSharedConfig::openConfig();
++    config->deleteGroup(STOPWATCH_CONFIG_GROUP);
++    config->sync();
++
++    Q_EMIT stoppedChanged();
++    Q_EMIT pausedChanged();
++    Q_EMIT timeChanged();
++
++    Q_EMIT resetTriggered();
++}
++
++void StopwatchTimer::loadState()
++{
++    KConfigGroup group = KSharedConfig::openConfig()->group(STOPWATCH_CONFIG_GROUP);
++    QString state = group.readEntry(STOPWATCH_STATE_KEY);
++    qint64 elapsed = qMax<qint64>(0, group.readEntry(STOPWATCH_ELAPSED_KEY, qint64{0}));
++
++    if (state == STOPWATCH_PAUSED_STATE) {
++        m_pausedTime = elapsed;
++        return;
++    }
++
++    if (state != STOPWATCH_RUNNING_STATE) {
++        return;
++    }
++
++    qint64 currentTime = QDateTime::currentMSecsSinceEpoch();
++    qint64 referenceTime = group.readEntry(STOPWATCH_REFERENCE_TIME_KEY, currentTime);
++    qint64 elapsedWhileClosed = referenceTime >= 0 && referenceTime <= currentTime ? currentTime - referenceTime : 0;
++    if (elapsed <= std::numeric_limits<qint64>::max() - elapsedWhileClosed) {
++        elapsed += elapsedWhileClosed;
++    }
++
++    m_pausedTime = elapsed;
++    m_elapsedTimer.start();
++    m_reportTimer.start();
++}
++
++void StopwatchTimer::saveState()
++{
++    KConfigGroup group = KSharedConfig::openConfig()->group(STOPWATCH_CONFIG_GROUP);
++    group.writeEntry(STOPWATCH_ELAPSED_KEY, elapsedTime());
++
++    if (m_elapsedTimer.isValid()) {
++        group.writeEntry(STOPWATCH_STATE_KEY, STOPWATCH_RUNNING_STATE);
++        group.writeEntry(STOPWATCH_REFERENCE_TIME_KEY, QDateTime::currentMSecsSinceEpoch());
++    } else {
++        group.writeEntry(STOPWATCH_STATE_KEY, STOPWATCH_PAUSED_STATE);
++        group.deleteEntry(STOPWATCH_REFERENCE_TIME_KEY);
++    }
++
++    group.sync();
++}
++
++long long StopwatchTimer::elapsedTime() const
++{
++    long long time = 0;
++    if (m_elapsedTimer.isValid()) {
++        time += m_elapsedTimer.elapsed();
++    }
++    if (m_pausedTime) {
++        time += *m_pausedTime;
++    }
++    return time;
++}
++
++qint64 StopwatchTimer::hours() const
++{
++    return UtilModel::instance()->msToHoursPart(elapsedTime());
++}
++
++qint64 StopwatchTimer::minutes() const
++{
++    return UtilModel::instance()->msToMinutesPart(elapsedTime());
++}
++
++qint64 StopwatchTimer::seconds() const
++{
++    return UtilModel::instance()->msToSecondsPart(elapsedTime());
++}
++
++qint64 StopwatchTimer::small() const
++{
++    return UtilModel::instance()->msToSmallPart(elapsedTime());
++}
++
++QString StopwatchTimer::display() const
++{
++    // Only show hours if we have passed an hour.
++    if (hours() > 0) {
++        return QStringLiteral("%1:%2:%3").arg(hoursDisplay(), minutesDisplay(), secondsDisplay());
++    } else {
++        return QStringLiteral("%1:%2").arg(minutesDisplay(), secondsDisplay());
++    }
++}
++
++QString StopwatchTimer::hoursDisplay() const
++{
++    qint64 amount = hours();
++    return UtilModel::instance()->displayTwoDigits(amount);
++}
++
++QString StopwatchTimer::minutesDisplay() const
++{
++    // % 60 discards anything above 60 minutes. Not used in minutes() because
++    // it may tamper with seconds() and small().
++    qint64 amount = minutes() % 60;
++    return UtilModel::instance()->displayTwoDigits(amount);
++}
++
++QString StopwatchTimer::secondsDisplay() const
++{
++    qint64 amount = seconds();
++    return UtilModel::instance()->displayTwoDigits(amount);
++}
++
++QString StopwatchTimer::smallDisplay() const
++{
++    qint64 amount = small();
++    return UtilModel::instance()->displayTwoDigits(amount);
++}
++
++#include "moc_stopwatchtimer.cpp"
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/timerpresetmodel.cpp b/src/kclock/timerpresetmodel.cpp
+--- a/src/kclock/timerpresetmodel.cpp	2026-12-03 16:45:41.000000000 +0000
++++ b/src/kclock/timerpresetmodel.cpp	2026-12-30 21:35:08.675367100 +0000
+@@ -114,7 +114,7 @@
+     KConfigGroup group = config->group(TIMERPRESETS_CFG_GROUP);
+     group.writeEntry(TIMERPRESETS_CFG_KEY, QString::fromStdString(QJsonDocument(arr).toJson(QJsonDocument::Compact).toStdString()));
+ 
+-    group.sync();
++    group.syncNow();
+ }
+ 
+ QHash<int, QByteArray> TimerPresetModel::roleNames() const
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/utils/LockscreenUtils.cpp b/src/kclock/utils/LockscreenUtils.cpp
+--- a/src/kclock/utils/LockscreenUtils.cpp	2026-12-03 16:45:41.000000000 +0000
++++ b/src/kclock/utils/LockscreenUtils.cpp	2026-12-30 21:33:23.615371000 +0000
+@@ -3,18 +3,24 @@
+  *
+  * SPDX-License-Identifier: GPL-2.0-or-later
+  */
++#if defined(KCLOCK_BUILD_SHELL_OVERLAY) && defined(KCLOCK_HAVE_WAYLAND)
+ #include "wayland/WaylandAboveLockscreen.h"
+-
+-#ifdef KCLOCK_BUILD_SHELL_OVERLAY
+ #include <KWaylandExtras>
++#if defined(KCLOCK_HAVE_KWINDOWSYSTEM)
+ #include <KWindowSystem>
++#endif
+ #include <QFuture>
+ #include <QObject>
+ #include <QString>
++#include <QWindow>
+ 
+ void allowAboveLockscreen(QWindow *window, WaylandAboveLockscreen *overlay)
+ {
++    #if defined(KCLOCK_HAVE_KWINDOWSYSTEM)
+     if (KWindowSystem::isPlatformWayland()) {
++#else
++    if (false) {
++#endif
+         if (!overlay->isInitialized()) {
+             qWarning() << "Compositor does NOT support kde-lockscreen-overlay-v1. Skipping above-lockscreen feature.";
+             return;
+@@ -27,6 +33,7 @@
+ 
+ void raiseWindow(QWindow *window)
+ {
++#if defined(KCLOCK_HAVE_KWINDOWSYSTEM)
+     if (KWindowSystem::isPlatformWayland()) {
+         window->setVisibility(QWindow::Visibility::FullScreen);
+         QFuture<QString> token = KWaylandExtras::xdgActivationToken(window, QStringLiteral("org.kde.kclock.desktop"));
+@@ -34,8 +41,9 @@
+             KWindowSystem::setCurrentXdgActivationToken(token);
+             KWindowSystem::activateWindow(window);
+         });
+-    } else {
++    }
++#endif else {
+         qDebug() << Q_FUNC_INFO << "Screen is locked. Alarm shell overlay is supported only for Wayland";
+     }
+ }
+-#endif // KCLOCK_BUILD_SHELL_OVERLAY
++#endif // KCLOCK_BUILD_SHELL_OVERLAY && KCLOCK_HAVE_WAYLAND
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/utils/LockscreenUtils.cpp.bak b/src/kclock/utils/LockscreenUtils.cpp.bak
+--- a/src/kclock/utils/LockscreenUtils.cpp.bak	1970-01-01 00:00:00.000000000 +0000
++++ b/src/kclock/utils/LockscreenUtils.cpp.bak	2026-12-30 21:09:52.575423380 +0000
+@@ -0,0 +1,41 @@
++/*
++ * Copyright 2025 Tushar Gupta <tushar.197712@gmail.com>
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++#include "wayland/WaylandAboveLockscreen.h"
++
++#ifdef KCLOCK_BUILD_SHELL_OVERLAY
++#include <KWaylandExtras>
++#include <KWindowSystem>
++#include <QFuture>
++#include <QObject>
++#include <QString>
++
++void allowAboveLockscreen(QWindow *window, WaylandAboveLockscreen *overlay)
++{
++    if (KWindowSystem::isPlatformWayland()) {
++        if (!overlay->isInitialized()) {
++            qWarning() << "Compositor does NOT support kde-lockscreen-overlay-v1. Skipping above-lockscreen feature.";
++            return;
++        }
++        overlay->allowWindow(window);
++    } else {
++        qDebug() << Q_FUNC_INFO << "Alarm shell overlay is supported only for Wayland";
++    }
++}
++
++void raiseWindow(QWindow *window)
++{
++    if (KWindowSystem::isPlatformWayland()) {
++        window->setVisibility(QWindow::Visibility::FullScreen);
++        QFuture<QString> token = KWaylandExtras::xdgActivationToken(window, QStringLiteral("org.kde.kclock.desktop"));
++        token.then([window](const QString &token) {
++            KWindowSystem::setCurrentXdgActivationToken(token);
++            KWindowSystem::activateWindow(window);
++        });
++    } else {
++        qDebug() << Q_FUNC_INFO << "Screen is locked. Alarm shell overlay is supported only for Wayland";
++    }
++}
++#endif // KCLOCK_BUILD_SHELL_OVERLAY
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/utils/LockscreenUtils.h b/src/kclock/utils/LockscreenUtils.h
+--- a/src/kclock/utils/LockscreenUtils.h	2026-12-03 16:45:41.000000000 +0000
++++ b/src/kclock/utils/LockscreenUtils.h	2026-12-30 21:28:47.735381240 +0000
+@@ -5,12 +5,17 @@
+  */
+ #pragma once
+ 
++#if defined(KCLOCK_HAVE_WAYLAND)
+ #include "wayland/WaylandAboveLockscreen.h"
++#endif
+ #include <QWindow>
+ 
+ #ifdef KCLOCK_BUILD_SHELL_OVERLAY
+ 
++#if defined(KCLOCK_HAVE_WAYLAND)
++class WaylandAboveLockscreen;
+ void allowAboveLockscreen(QWindow *window, WaylandAboveLockscreen *overlay);
++#endif
+ void raiseWindow(QWindow *window);
+ 
+ #endif // KCLOCK_BUILD_SHELL_OVERLAY
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/utils/LockscreenUtils.h.bak b/src/kclock/utils/LockscreenUtils.h.bak
+--- a/src/kclock/utils/LockscreenUtils.h.bak	1970-01-01 00:00:00.000000000 +0000
++++ b/src/kclock/utils/LockscreenUtils.h.bak	2026-12-30 21:09:52.575423380 +0000
+@@ -0,0 +1,16 @@
++/*
++ * Copyright 2025 Tushar Gupta <tushar.197712@gmail.com>
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++#pragma once
++
++#include "wayland/WaylandAboveLockscreen.h"
++#include <QWindow>
++
++#ifdef KCLOCK_BUILD_SHELL_OVERLAY
++
++void allowAboveLockscreen(QWindow *window, WaylandAboveLockscreen *overlay);
++void raiseWindow(QWindow *window);
++
++#endif // KCLOCK_BUILD_SHELL_OVERLAY
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/wayland/pipshellsurface.cpp b/src/kclock/wayland/pipshellsurface.cpp
+--- a/src/kclock/wayland/pipshellsurface.cpp	2026-12-03 16:45:41.000000000 +0000
++++ b/src/kclock/wayland/pipshellsurface.cpp	2026-12-30 21:09:52.575423380 +0000
+@@ -7,7 +7,9 @@
+ #include "pipshellsurface.h"
+ 
+ #include <QtGui/qpa/qwindowsysteminterface.h>
++#if defined(KCLOCK_HAVE_WAYLAND)
+ #include <QtWaylandClient/private/qwaylandinputdevice_p.h>
++#endif
+ 
+ #include <QGuiApplication>
+ 
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/wayland/pipshellsurface.cpp.bak b/src/kclock/wayland/pipshellsurface.cpp.bak
+--- a/src/kclock/wayland/pipshellsurface.cpp.bak	1970-01-01 00:00:00.000000000 +0000
++++ b/src/kclock/wayland/pipshellsurface.cpp.bak	2026-12-30 21:09:52.575423380 +0000
+@@ -0,0 +1,193 @@
++/*
++    SPDX-FileCopyrightText: 2025 Vlad Zahorodnii <vlad.zahorodnii@kde.org>
++
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++
++#include "pipshellsurface.h"
++
++#include <QtGui/qpa/qwindowsysteminterface.h>
++#include <QtWaylandClient/private/qwaylandinputdevice_p.h>
++
++#include <QGuiApplication>
++
++XdgWmBase::XdgWmBase()
++    : QWaylandClientExtensionTemplate<XdgWmBase>(6)
++{
++    initialize();
++    if (!isActive()) {
++        qFatal("The xdg-shell protocol is unsupported by the compositor");
++    }
++}
++
++XXPipShell::XXPipShell()
++    : QWaylandClientExtensionTemplate<XXPipShell>(1)
++{
++    initialize();
++    if (!isActive()) {
++        qInfo("The xx-pip-v1 protocol is unsupported by the compositor");
++    }
++}
++
++PipShellIntegration &PipShellIntegration::instance()
++{
++    static PipShellIntegration s_instance;
++    return s_instance;
++}
++
++bool PipShellIntegration::xxPipShellAvailable()
++{
++    return instance().m_xxPipShell->isActive();
++}
++
++void PipShellIntegration::assignPipRole(QWindow *window)
++{
++    window->create();
++
++    auto waylandWindow = dynamic_cast<QtWaylandClient::QWaylandWindow *>(window->handle());
++    if (!waylandWindow) {
++        return;
++    }
++
++    waylandWindow->setShellIntegration(&instance());
++}
++
++PipShellIntegration::PipShellIntegration()
++    : m_xdgWmBase(std::make_unique<XdgWmBase>())
++    , m_xxPipShell(std::make_unique<XXPipShell>())
++{
++}
++
++bool PipShellIntegration::initialize(QtWaylandClient::QWaylandDisplay *display)
++{
++    return m_xdgWmBase->isInitialized() && m_xxPipShell->isInitialized();
++}
++
++QtWaylandClient::QWaylandShellSurface *PipShellIntegration::createShellSurface(QtWaylandClient::QWaylandWindow *window)
++{
++    ::xdg_surface *xdgSurface = m_xdgWmBase->get_xdg_surface(window->wlSurface());
++    ::xx_pip_v1 *xxPip = m_xxPipShell->get_pip(xdgSurface);
++    return new PipShellSurface(xdgSurface, xxPip, window);
++}
++
++PipShellSurface::PipShellSurface(::xdg_surface *xdgSurface, ::xx_pip_v1 *xxPip, QtWaylandClient::QWaylandWindow *window)
++    : QWaylandShellSurface(window)
++    , QtWayland::xdg_surface(xdgSurface)
++    , QtWayland::xx_pip_v1(xxPip)
++{
++    xx_pip_v1::set_app_id(QGuiApplication::desktopFileName());
++}
++
++PipShellSurface::~PipShellSurface()
++{
++    xx_pip_v1::destroy();
++    xdg_surface::destroy();
++}
++
++bool PipShellSurface::isExposed() const
++{
++    return m_configured;
++}
++
++void PipShellSurface::applyConfigure()
++{
++    const QSize normalSize = window()->windowContentGeometry().size();
++
++    QSize surfaceSize;
++    if (m_pendingSize.width() > 0) {
++        surfaceSize.setWidth(m_pendingSize.width());
++    } else {
++        int width = normalSize.width();
++        if (!m_pendingBounds.isEmpty()) {
++            width = std::min(width, m_pendingBounds.width());
++        }
++        surfaceSize.setWidth(width);
++    }
++
++    if (m_pendingSize.height() > 0) {
++        surfaceSize.setHeight(m_pendingSize.height());
++    } else {
++        int height = normalSize.height();
++        if (!m_pendingSize.isEmpty()) {
++            height = std::min(height, m_pendingBounds.height());
++        }
++        surfaceSize.setHeight(height);
++    }
++
++    window()->resizeFromApplyConfigure(surfaceSize.grownBy(window()->windowContentMargins()));
++}
++
++#if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
++void PipShellSurface::setWindowGeometry(const QRect &rect)
++#else
++void PipShellSurface::setContentGeometry(const QRect &rect)
++#endif
++{
++    if (!isExposed()) {
++        return;
++    }
++    if (m_contentGeometry != rect) {
++        m_contentGeometry = rect;
++        xdg_surface::set_window_geometry(rect.x(), rect.y(), rect.width(), rect.height());
++    }
++}
++
++bool PipShellSurface::move(QtWaylandClient::QWaylandInputDevice *inputDevice)
++{
++    if (!m_configured) {
++        return false;
++    }
++    xx_pip_v1::move(inputDevice->wl_seat(), inputDevice->serial());
++    return true;
++}
++
++bool PipShellSurface::resize(QtWaylandClient::QWaylandInputDevice *inputDevice, Qt::Edges edges)
++{
++    if (!m_configured) {
++        return false;
++    }
++
++    const resize_edge edge =
++        static_cast<enum resize_edge>(((edges & Qt::TopEdge) ? resize_edge_top : 0) | ((edges & Qt::BottomEdge) ? resize_edge_bottom : 0)
++                                      | ((edges & Qt::LeftEdge) ? resize_edge_left : 0) | ((edges & Qt::RightEdge) ? resize_edge_right : 0));
++
++    xx_pip_v1::resize(inputDevice->wl_seat(), inputDevice->serial(), edge);
++    return true;
++}
++
++void PipShellSurface::xdg_surface_configure(uint32_t serial)
++{
++    xdg_surface::ack_configure(serial);
++
++    if (!m_configured) {
++        m_configured = true;
++        applyConfigure();
++    } else {
++        window()->applyConfigureWhenPossible();
++    }
++
++#if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
++    setWindowGeometry(window()->windowContentGeometry());
++    window()->sendRecursiveExposeEvent();
++#else
++    setContentGeometry(window()->windowContentGeometry());
++    window()->updateExposure();
++#endif
++}
++
++void PipShellSurface::xx_pip_v1_configure_bounds(int32_t width, int32_t height)
++{
++    m_pendingBounds = QSize(width, height);
++}
++
++void PipShellSurface::xx_pip_v1_configure_size(int32_t width, int32_t height)
++{
++    m_pendingSize = QSize(width, height);
++}
++
++void PipShellSurface::xx_pip_v1_closed()
++{
++    QWindowSystemInterface::handleCloseEvent(window()->window());
++}
++
++#include "moc_pipshellsurface.cpp"
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/wayland/pipshellsurface.h b/src/kclock/wayland/pipshellsurface.h
+--- a/src/kclock/wayland/pipshellsurface.h	2026-12-03 16:45:41.000000000 +0000
++++ b/src/kclock/wayland/pipshellsurface.h	2026-12-30 21:09:52.575423380 +0000
+@@ -6,13 +6,25 @@
+ 
+ #pragma once
+ 
++#if defined(KCLOCK_HAVE_WAYLAND)
+ #include <QtWaylandClient/QWaylandClientExtensionTemplate>
++#endif
++#if defined(KCLOCK_HAVE_WAYLAND)
+ #include <QtWaylandClient/private/qwaylandshellintegration_p.h>
++#endif
++#if defined(KCLOCK_HAVE_WAYLAND)
+ #include <QtWaylandClient/private/qwaylandshellsurface_p.h>
++#endif
++#if defined(KCLOCK_HAVE_WAYLAND)
+ #include <QtWaylandClient/private/qwaylandwindow_p.h>
++#endif
+ 
++#if defined(KCLOCK_HAVE_WAYLAND)
+ #include "qwayland-xdg-shell.h"
++#endif
++#if defined(KCLOCK_HAVE_WAYLAND)
+ #include "qwayland-xx-pip-v1.h"
++#endif
+ 
+ class XdgWmBase : public QWaylandClientExtensionTemplate<XdgWmBase>, public QtWayland::xdg_wm_base
+ {
+diff '--color=auto' -uPNr -x .clang-format a/src/kclock/wayland/pipshellsurface.h.bak b/src/kclock/wayland/pipshellsurface.h.bak
+--- a/src/kclock/wayland/pipshellsurface.h.bak	1970-01-01 00:00:00.000000000 +0000
++++ b/src/kclock/wayland/pipshellsurface.h.bak	2026-12-30 21:09:52.575423380 +0000
+@@ -0,0 +1,79 @@
++/*
++    SPDX-FileCopyrightText: 2025 Vlad Zahorodnii <vlad.zahorodnii@kde.org>
++
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++
++#pragma once
++
++#include <QtWaylandClient/QWaylandClientExtensionTemplate>
++#include <QtWaylandClient/private/qwaylandshellintegration_p.h>
++#include <QtWaylandClient/private/qwaylandshellsurface_p.h>
++#include <QtWaylandClient/private/qwaylandwindow_p.h>
++
++#include "qwayland-xdg-shell.h"
++#include "qwayland-xx-pip-v1.h"
++
++class XdgWmBase : public QWaylandClientExtensionTemplate<XdgWmBase>, public QtWayland::xdg_wm_base
++{
++    Q_OBJECT
++
++public:
++    XdgWmBase();
++};
++
++class XXPipShell : public QWaylandClientExtensionTemplate<XXPipShell>, public QtWayland::xx_pip_shell_v1
++{
++    Q_OBJECT
++
++public:
++    XXPipShell();
++};
++
++class PipShellIntegration : public QtWaylandClient::QWaylandShellIntegration
++{
++public:
++    PipShellIntegration();
++
++    bool initialize(QtWaylandClient::QWaylandDisplay *display) override;
++    QtWaylandClient::QWaylandShellSurface *createShellSurface(QtWaylandClient::QWaylandWindow *window) override;
++
++    static PipShellIntegration &instance();
++
++    bool xxPipShellAvailable();
++    void assignPipRole(QWindow *window);
++
++private:
++    std::unique_ptr<XdgWmBase> m_xdgWmBase;
++    std::unique_ptr<XXPipShell> m_xxPipShell;
++};
++
++class PipShellSurface : public QtWaylandClient::QWaylandShellSurface, public QtWayland::xdg_surface, public QtWayland::xx_pip_v1
++{
++    Q_OBJECT
++
++public:
++    PipShellSurface(::xdg_surface *xdgSurface, ::xx_pip_v1 *xxPip, QtWaylandClient::QWaylandWindow *window);
++    ~PipShellSurface() override;
++
++    bool isExposed() const override;
++    void applyConfigure() override;
++#if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
++    void setWindowGeometry(const QRect &rect) override;
++#else
++    void setContentGeometry(const QRect &rect) override;
++#endif
++    bool move(QtWaylandClient::QWaylandInputDevice *inputDevice) override;
++    bool resize(QtWaylandClient::QWaylandInputDevice *inputDevice, Qt::Edges edges) override;
++
++private:
++    void xdg_surface_configure(uint32_t serial) override;
++    void xx_pip_v1_closed() override;
++    void xx_pip_v1_configure_bounds(int32_t width, int32_t height) override;
++    void xx_pip_v1_configure_size(int32_t width, int32_t height) override;
++
++    QRect m_contentGeometry;
++    QSize m_pendingSize;
++    QSize m_pendingBounds;
++    bool m_configured = false;
++};
+diff '--color=auto' -uPNr -x .clang-format a/src/kclockd/alarm.cpp b/src/kclockd/alarm.cpp
+--- a/src/kclockd/alarm.cpp	2026-12-03 16:45:41.000000000 +0000
++++ b/src/kclockd/alarm.cpp	2026-12-30 21:35:08.678700433 +0000
+@@ -276,7 +276,7 @@
+     auto config = KSharedConfig::openConfig();
+     KConfigGroup group = config->group(ALARM_CFG_GROUP);
+     group.writeEntry(m_uuid.toString(), this->serialize());
+-    group.sync();
++    group.syncNow();
+ }
+ 
+ void Alarm::ring()
+diff '--color=auto' -uPNr -x .clang-format a/src/kclockd/alarmmodel.cpp b/src/kclockd/alarmmodel.cpp
+--- a/src/kclockd/alarmmodel.cpp	2026-12-03 16:45:41.000000000 +0000
++++ b/src/kclockd/alarmmodel.cpp	2026-12-30 21:35:08.678700433 +0000
+@@ -201,7 +201,7 @@
+     m_alarmsList.removeAt(index);
+     Q_EMIT activeStateChanged();
+ 
+-    config->sync();
++    config->syncNow();
+     scheduleAlarm();
+ 
+     Utilities::instance().checkForExit();
+diff '--color=auto' -uPNr -x .clang-format a/src/kclockd/timermodel.cpp b/src/kclockd/timermodel.cpp
+--- a/src/kclockd/timermodel.cpp	2026-12-03 16:45:41.000000000 +0000
++++ b/src/kclockd/timermodel.cpp	2026-12-30 21:35:08.682033766 +0000
+@@ -108,7 +108,7 @@
+     group.writeEntry(TIMERS_CFG_KEY, QString::fromStdString(data.toStdString()));
+     group.writeEntry(TIMERS_CFG_DEFAULT_AUDIO_KEY, m_defaultAudioLocation);
+ 
+-    group.sync();
++    group.syncNow();
+ }
+ 
+ void TimerModel::addTimer(int length, const QString &label, bool looping, const QString &commandTimeout, bool running)
+diff '--color=auto' -uPNr -x .clang-format a/wayland_audit.json b/wayland_audit.json
+--- a/wayland_audit.json	1970-01-01 00:00:00.000000000 +0000
++++ b/wayland_audit.json	2026-12-30 21:14:44.492079209 +0000
+@@ -0,0 +1,434 @@
++{
++  "root": "/root/b",
++  "total_hits": 52,
++  "counts_by_category": {
++    "qt_wayland_pkg": 2,
++    "cmake_find_wayland": 2,
++    "cmake_wayland_macro": 2,
++    "wayland_target_or_lib": 2,
++    "cpp_include": 18,
++    "cpp_or_qml_symbol": 30
++  },
++  "findings": [
++    {
++      "file": "CMakeLists.txt",
++      "line": 107,
++      "categories": [
++        "cmake_find_wayland"
++      ],
++      "text": "find_package(WaylandProtocols 1.21 REQUIRED)"
++    },
++    {
++      "file": "src/kclock/CMakeLists.txt",
++      "line": 118,
++      "categories": [
++        "cmake_wayland_macro"
++      ],
++      "text": "qt6_generate_wayland_protocol_client_sources(kclock"
++    },
++    {
++      "file": "src/kclock/CMakeLists.txt",
++      "line": 138,
++      "categories": [
++        "cmake_find_wayland"
++      ],
++      "text": "find_package(Wayland REQUIRED)"
++    },
++    {
++      "file": "src/kclock/CMakeLists.txt",
++      "line": 144,
++      "categories": [
++        "wayland_target_or_lib"
++      ],
++      "text": "URL \"https://invent.kde.org/libraries/plasma-wayland-protocols/\""
++    },
++    {
++      "file": "src/kclock/CMakeLists.txt",
++      "line": 159,
++      "categories": [
++        "qt_wayland_pkg"
++      ],
++      "text": "Qt6::WaylandClientPrivate"
++    },
++    {
++      "file": "src/kclock/CMakeLists.txt",
++      "line": 180,
++      "categories": [
++        "qt_wayland_pkg"
++      ],
++      "text": "Qt6::WaylandClient"
++    },
++    {
++      "file": "src/kclock/CMakeLists.txt",
++      "line": 182,
++      "categories": [
++        "wayland_target_or_lib"
++      ],
++      "text": "Wayland::Client"
++    },
++    {
++      "file": "src/kclock/CMakeLists.txt",
++      "line": 190,
++      "categories": [
++        "cmake_wayland_macro"
++      ],
++      "text": "qt6_generate_wayland_protocol_client_sources(kclock FILES"
++    },
++    {
++      "file": "src/kclock/main.cpp",
++      "line": 15,
++      "categories": [
++        "cpp_include"
++      ],
++      "text": "#include \"wayland/WaylandAboveLockscreen.h\""
++    },
++    {
++      "file": "src/kclock/pipwindow.cpp",
++      "line": 10,
++      "categories": [
++        "cpp_include"
++      ],
++      "text": "#include \"wayland/pipshellsurface.h\""
++    },
++    {
++      "file": "src/kclock/pipwindow.cpp",
++      "line": 47,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "if (qApp->nativeInterface<QNativeInterface::QWaylandApplication>()) {"
++    },
++    {
++      "file": "src/kclock/pipwindow.cpp",
++      "line": 64,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "if (qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>()) {"
++    },
++    {
++      "file": "src/kclock/stopwatchtimer.cpp",
++      "line": 19,
++      "categories": [
++        "cpp_include"
++      ],
++      "text": "#include \"wayland/pipshellsurface.h\""
++    },
++    {
++      "file": "src/kclock/utils/LockscreenUtils.cpp",
++      "line": 7,
++      "categories": [
++        "cpp_include"
++      ],
++      "text": "#include \"wayland/WaylandAboveLockscreen.h\""
++    },
++    {
++      "file": "src/kclock/utils/LockscreenUtils.cpp",
++      "line": 11,
++      "categories": [
++        "cpp_include",
++        "cpp_or_qml_symbol"
++      ],
++      "text": "#include <KWaylandExtras>"
++    },
++    {
++      "file": "src/kclock/utils/LockscreenUtils.cpp",
++      "line": 34,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "QFuture<QString> token = KWaylandExtras::xdgActivationToken(window, QStringLiteral(\"org.kde.kclock.desktop\"));"
++    },
++    {
++      "file": "src/kclock/utils/LockscreenUtils.h",
++      "line": 9,
++      "categories": [
++        "cpp_include"
++      ],
++      "text": "#include \"wayland/WaylandAboveLockscreen.h\""
++    },
++    {
++      "file": "src/kclock/wayland/WaylandAboveLockscreen.cpp",
++      "line": 8,
++      "categories": [
++        "cpp_include"
++      ],
++      "text": "#include \"WaylandAboveLockscreen.h\""
++    },
++    {
++      "file": "src/kclock/wayland/WaylandAboveLockscreen.cpp",
++      "line": 10,
++      "categories": [
++        "cpp_include",
++        "cpp_or_qml_symbol"
++      ],
++      "text": "#include <KWaylandExtras>"
++    },
++    {
++      "file": "src/kclock/wayland/WaylandAboveLockscreen.cpp",
++      "line": 16,
++      "categories": [
++        "cpp_include"
++      ],
++      "text": "#include <QtWaylandClient/qwaylandclientextension.h>"
++    },
++    {
++      "file": "src/kclock/wayland/WaylandAboveLockscreen.cpp",
++      "line": 19,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": ": QWaylandClientExtensionTemplate<WaylandAboveLockscreen>(1)"
++    },
++    {
++      "file": "src/kclock/wayland/WaylandAboveLockscreen.cpp",
++      "line": 28,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "wl_surface *surface = reinterpret_cast<wl_surface *>(resource);"
++    },
++    {
++      "file": "src/kclock/wayland/WaylandAboveLockscreen.h",
++      "line": 12,
++      "categories": [
++        "cpp_include",
++        "cpp_or_qml_symbol"
++      ],
++      "text": "#include <QWaylandClientExtensionTemplate>"
++    },
++    {
++      "file": "src/kclock/wayland/WaylandAboveLockscreen.h",
++      "line": 17,
++      "categories": [
++        "cpp_include"
++      ],
++      "text": "#include \"qwayland-kde-lockscreen-overlay-v1.h\""
++    },
++    {
++      "file": "src/kclock/wayland/WaylandAboveLockscreen.h",
++      "line": 19,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "class WaylandAboveLockscreen : public QWaylandClientExtensionTemplate<WaylandAboveLockscreen>, public QtWayland::kde_lockscreen_overlay_v1"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.cpp",
++      "line": 11,
++      "categories": [
++        "cpp_include"
++      ],
++      "text": "#include <QtWaylandClient/private/qwaylandinputdevice_p.h>"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.cpp",
++      "line": 17,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": ": QWaylandClientExtensionTemplate<XdgWmBase>(6)"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.cpp",
++      "line": 26,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": ": QWaylandClientExtensionTemplate<XXPipShell>(1)"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.cpp",
++      "line": 49,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "auto waylandWindow = dynamic_cast<QtWaylandClient::QWaylandWindow *>(window->handle());"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.cpp",
++      "line": 63,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "bool PipShellIntegration::initialize(QtWaylandClient::QWaylandDisplay *display)"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.cpp",
++      "line": 68,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "QtWaylandClient::QWaylandShellSurface *PipShellIntegration::createShellSurface(QtWaylandClient::QWaylandWindow *window)"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.cpp",
++      "line": 75,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "PipShellSurface::PipShellSurface(::xdg_surface *xdgSurface, ::xx_pip_v1 *xxPip, QtWaylandClient::QWaylandWindow *window)"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.cpp",
++      "line": 76,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": ": QWaylandShellSurface(window)"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.cpp",
++      "line": 137,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "bool PipShellSurface::move(QtWaylandClient::QWaylandInputDevice *inputDevice)"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.cpp",
++      "line": 142,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "xx_pip_v1::move(inputDevice->wl_seat(), inputDevice->serial());"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.cpp",
++      "line": 146,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "bool PipShellSurface::resize(QtWaylandClient::QWaylandInputDevice *inputDevice, Qt::Edges edges)"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.cpp",
++      "line": 156,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "xx_pip_v1::resize(inputDevice->wl_seat(), inputDevice->serial(), edge);"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.h",
++      "line": 10,
++      "categories": [
++        "cpp_include",
++        "cpp_or_qml_symbol"
++      ],
++      "text": "#include <QtWaylandClient/QWaylandClientExtensionTemplate>"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.h",
++      "line": 13,
++      "categories": [
++        "cpp_include"
++      ],
++      "text": "#include <QtWaylandClient/private/qwaylandshellintegration_p.h>"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.h",
++      "line": 16,
++      "categories": [
++        "cpp_include"
++      ],
++      "text": "#include <QtWaylandClient/private/qwaylandshellsurface_p.h>"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.h",
++      "line": 19,
++      "categories": [
++        "cpp_include"
++      ],
++      "text": "#include <QtWaylandClient/private/qwaylandwindow_p.h>"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.h",
++      "line": 23,
++      "categories": [
++        "cpp_include"
++      ],
++      "text": "#include \"qwayland-xdg-shell.h\""
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.h",
++      "line": 26,
++      "categories": [
++        "cpp_include"
++      ],
++      "text": "#include \"qwayland-xx-pip-v1.h\""
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.h",
++      "line": 29,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "class XdgWmBase : public QWaylandClientExtensionTemplate<XdgWmBase>, public QtWayland::xdg_wm_base"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.h",
++      "line": 37,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "class XXPipShell : public QWaylandClientExtensionTemplate<XXPipShell>, public QtWayland::xx_pip_shell_v1"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.h",
++      "line": 45,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "class PipShellIntegration : public QtWaylandClient::QWaylandShellIntegration"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.h",
++      "line": 50,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "bool initialize(QtWaylandClient::QWaylandDisplay *display) override;"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.h",
++      "line": 51,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "QtWaylandClient::QWaylandShellSurface *createShellSurface(QtWaylandClient::QWaylandWindow *window) override;"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.h",
++      "line": 63,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "class PipShellSurface : public QtWaylandClient::QWaylandShellSurface, public QtWayland::xdg_surface, public QtWayland::xx_pip_v1"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.h",
++      "line": 68,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "PipShellSurface(::xdg_surface *xdgSurface, ::xx_pip_v1 *xxPip, QtWaylandClient::QWaylandWindow *window);"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.h",
++      "line": 78,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "bool move(QtWaylandClient::QWaylandInputDevice *inputDevice) override;"
++    },
++    {
++      "file": "src/kclock/wayland/pipshellsurface.h",
++      "line": 79,
++      "categories": [
++        "cpp_or_qml_symbol"
++      ],
++      "text": "bool resize(QtWaylandClient::QWaylandInputDevice *inputDevice, Qt::Edges edges) override;"
++    }
++  ]
++}
+\ No newline at end of file

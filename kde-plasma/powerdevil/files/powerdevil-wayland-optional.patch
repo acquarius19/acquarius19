@@ -1,0 +1,552 @@
+diff '--color=auto' -uPNr -x .clang-format powerdevil-6.8.4/CMakeLists.txt powerdevil-6.8.4/CMakeLists.txt
+--- powerdevil-6.8.4/CMakeLists.txt	2026-12-01 07:48:29.000000000 +0000
++++ powerdevil-6.8.4/CMakeLists.txt	2026-12-29 16:48:43.581893094 +0000
+@@ -75,9 +75,20 @@
+     )
+ endif()
+ 
+-find_package(Qt6WaylandClient COMPONENTS Private)
+-find_package(PlasmaWaylandProtocols 1.22 REQUIRED)
+-find_package(Wayland REQUIRED COMPONENTS Client)
++option(WITH_WAYLAND "Enable Wayland client support" ON)
++
++if(WITH_WAYLAND)
++    find_package(Qt6WaylandClient REQUIRED COMPONENTS Private)
++    find_package(PlasmaWaylandProtocols 1.22 REQUIRED)
++    find_package(Wayland REQUIRED COMPONENTS Client)
++    set(HAVE_WAYLAND TRUE)
++else()
++    find_package(Qt6WaylandClient QUIET COMPONENTS Private)
++    find_package(PlasmaWaylandProtocols 1.22 QUIET)
++    find_package(Wayland QUIET COMPONENTS Client)
++    set(HAVE_WAYLAND FALSE)
++endif()
++add_compile_definitions(HAVE_WAYLAND=$<BOOL:${HAVE_WAYLAND}>)
+ 
+ include_directories (
+     ${CMAKE_CURRENT_BINARY_DIR}
+diff '--color=auto' -uPNr -x .clang-format powerdevil-6.8.4/applets/brightness/plugin/keyboardbrightnesscontrol.h powerdevil-6.8.4/applets/brightness/plugin/keyboardbrightnesscontrol.h
+--- powerdevil-6.8.4/applets/brightness/plugin/keyboardbrightnesscontrol.h	2026-12-01 07:48:29.000000000 +0000
++++ powerdevil-6.8.4/applets/brightness/plugin/keyboardbrightnesscontrol.h	2026-12-29 17:05:25.958569077 +0000
+@@ -21,7 +21,7 @@
+     Q_PROPERTY(int brightness READ default WRITE setBrightness NOTIFY brightnessChanged BINDABLE bindableBrightness)
+     Q_PROPERTY(int brightnessMax READ default NOTIFY brightnessMaxChanged BINDABLE bindableBrightnessMax)
+     Q_PROPERTY(bool isBrightnessAvailable READ default NOTIFY isBrightnessAvailableChanged BINDABLE bindableIsBrightnessAvailable)
+-    Q_PROPERTY(bool isSilent WRITE setIsSilent)
++    Q_PROPERTY(bool isSilent MEMBER m_isSilent WRITE setIsSilent)
+ 
+ public:
+     explicit KeyboardBrightnessControl(QObject *parent = nullptr);
+diff '--color=auto' -uPNr -x .clang-format powerdevil-6.8.4/daemon/CMakeLists.txt powerdevil-6.8.4/daemon/CMakeLists.txt
+--- powerdevil-6.8.4/daemon/CMakeLists.txt	2026-12-01 07:48:29.000000000 +0000
++++ powerdevil-6.8.4/daemon/CMakeLists.txt	2026-12-29 17:18:14.831909557 +0000
+@@ -78,9 +78,11 @@
+ add_library(powerdevilcore SHARED ${powerdevilcore_SRCS})
+ set_target_properties(powerdevilcore PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION 2)
+ 
+-qt6_generate_wayland_protocol_client_sources(powerdevilcore
++if(HAVE_WAYLAND)
++    qt6_generate_wayland_protocol_client_sources(powerdevilcore
+     FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-external-brightness-v1.xml
+ )
++endif()
+ 
+ generate_export_header(powerdevilcore)
+ 
+@@ -105,8 +107,11 @@
+     KF6::KirigamiPlatform
+     powerdevil_log_static
+     ${UDEV_LIBS}
+-    Qt::WaylandClient
++
+ )
++if(HAVE_WAYLAND)
++    target_link_libraries(powerdevilcore PRIVATE Qt::WaylandClient)
++endif()
+ 
+ if(DDCUTIL_FOUND)
+     target_link_libraries(powerdevilcore ${LIBDDCUTIL_LIBRARY})
+diff '--color=auto' -uPNr -x .clang-format powerdevil-6.8.4/daemon/controllers/ddcutildisplay.cpp powerdevil-6.8.4/daemon/controllers/ddcutildisplay.cpp
+--- powerdevil-6.8.4/daemon/controllers/ddcutildisplay.cpp	2026-12-01 07:48:29.000000000 +0000
++++ powerdevil-6.8.4/daemon/controllers/ddcutildisplay.cpp	2026-12-29 17:02:48.965234285 +0000
+@@ -191,6 +191,7 @@
+ 
+ void DDCutilDisplay::setBrightness(int value)
+ {
++    Q_UNUSED(value)
+ #ifdef WITH_DDCUTIL
+     if (m_supportsBrightness) {
+         m_brightness = value;
+@@ -239,6 +240,8 @@
+ 
+ void BrightnessWorker::ddcSetBrightness(int value, DDCutilDisplay *display)
+ {
++    Q_UNUSED(value)
++    Q_UNUSED(display)
+ #ifdef WITH_DDCUTIL
+     qCDebug(POWERDEVIL) << "[DDCutilDisplay]:" << display->m_label << "setting brightness to" << value << "with temporary display handle";
+ 
+diff '--color=auto' -uPNr -x .clang-format powerdevil-6.8.4/daemon/controllers/externalbrightnesscontrol.cpp powerdevil-6.8.4/daemon/controllers/externalbrightnesscontrol.cpp
+--- powerdevil-6.8.4/daemon/controllers/externalbrightnesscontrol.cpp	2026-12-01 07:48:29.000000000 +0000
++++ powerdevil-6.8.4/daemon/controllers/externalbrightnesscontrol.cpp	2026-12-29 16:54:16.238562856 +0000
+@@ -4,6 +4,8 @@
+     SPDX-License-Identifier: LGPL-2.0-or-later
+ */
+ #include "externalbrightnesscontrol.h"
++
++#if HAVE_WAYLAND
+ #include "displaybrightness.h"
+ 
+ static constexpr uint32_t s_version = 3;
+@@ -65,4 +67,33 @@
+     m_display->setBrightness(value);
+ }
+ 
++
++#else
++
++ExternalBrightnessController::ExternalBrightnessController()
++    : QObject()
++{
++}
++
++void ExternalBrightnessController::setDisplays(const QList<DisplayBrightness *> &displays)
++{
++    Q_UNUSED(displays)
++}
++
++ExternalBrightnessControl::ExternalBrightnessControl(ExternalBrightnessController *controller, DisplayBrightness *display)
++    : QObject(controller)
++    , m_display(display)
++{
++}
++
++void ExternalBrightnessControl::setBrightness(double)
++{
++}
++
++void ExternalBrightnessControl::destroy()
++{
++}
++
++#endif
++
+ #include "moc_externalbrightnesscontrol.cpp"
+diff '--color=auto' -uPNr -x .clang-format powerdevil-6.8.4/daemon/controllers/externalbrightnesscontrol.h powerdevil-6.8.4/daemon/controllers/externalbrightnesscontrol.h
+--- powerdevil-6.8.4/daemon/controllers/externalbrightnesscontrol.h	2026-12-01 07:48:29.000000000 +0000
++++ powerdevil-6.8.4/daemon/controllers/externalbrightnesscontrol.h	2026-12-29 16:53:00.218562146 +0000
+@@ -6,12 +6,15 @@
+ #pragma once
+ 
+ #include <QObject>
++#if HAVE_WAYLAND
+ #include <QWaylandClientExtension>
+ #include <qwayland-kde-external-brightness-v1.h>
++#endif
+ 
+ class DisplayBrightness;
+ class ExternalBrightnessController;
+ 
++#if HAVE_WAYLAND
+ class ExternalBrightnessControl : public QObject, private QtWayland::kde_external_brightness_device_v1
+ {
+     Q_OBJECT
+@@ -36,3 +39,33 @@
+ private:
+     std::unordered_map<DisplayBrightness *, std::unique_ptr<ExternalBrightnessControl>> m_waylandObjects;
+ };
++
++#else
++class ExternalBrightnessControl : public QObject
++{
++    Q_OBJECT
++public:
++    explicit ExternalBrightnessControl(ExternalBrightnessController *controller, DisplayBrightness *display);
++    ~ExternalBrightnessControl() override = default;
++
++    void setBrightness(double brightness);
++    void destroy();
++
++private:
++    DisplayBrightness *const m_display = nullptr;
++};
++
++class ExternalBrightnessController : public QObject
++{
++    Q_OBJECT
++public:
++    explicit ExternalBrightnessController();
++    ~ExternalBrightnessController() override = default;
++
++    void setDisplays(const QList<DisplayBrightness *> &displays);
++    bool isActive() const { return false; }
++
++Q_SIGNALS:
++    void activeChanged();
++};
++#endif
+diff '--color=auto' -uPNr -x .clang-format powerdevil-6.8.4/daemon/dbus/org.freedesktop.UPower.KbdBacklight.xml powerdevil-6.8.4/daemon/dbus/org.freedesktop.UPower.KbdBacklight.xml
+--- powerdevil-6.8.4/daemon/dbus/org.freedesktop.UPower.KbdBacklight.xml	2026-12-01 07:48:29.000000000 +0000
++++ powerdevil-6.8.4/daemon/dbus/org.freedesktop.UPower.KbdBacklight.xml	2026-12-29 17:23:43.051912607 +0000
+@@ -5,123 +5,36 @@
+ ]>
+ <node name="/" xmlns:doc="http://www.freedesktop.org/dbus/1.0/doc.dtd">
+   <interface name="org.freedesktop.UPower.KbdBacklight">
+-    <doc:doc>
+-      <doc:description>
+-        <doc:para>
+-          org.freedesktop.UPower.KbdBacklight is a DBus interface implemented
+-          by UPower.
+-	  It allows the keyboard backlight (if present) to be controlled.
+-        </doc:para>
+-      </doc:description>
+-    </doc:doc>
+ 
+     <!-- ************************************************************ -->
+     <method name="GetMaxBrightness">
+       <arg name="value" direction="out" type="i">
+-        <doc:doc>
+-          <doc:summary>
+-            The maximum value of the keyboard backlight brightness.
+-          </doc:summary>
+-        </doc:doc>
+-      </arg>
+-      <doc:doc>
+-        <doc:description>
+-          <doc:para>
+-            Get the maximum brightness level for the keyboard backlight.
+-          </doc:para>
+-        </doc:description>
+-        <doc:errors>
+-          <doc:error name="&ERROR_GENERAL;">if an error occurred while getting the maximum brightness</doc:error>
+-        </doc:errors>
+-      </doc:doc>
++      </arg>
+     </method>
+ 
+     <!-- ************************************************************ -->
+     <method name="GetBrightness">
+       <arg name="value" direction="out" type="i">
+-        <doc:doc>
+-          <doc:summary>
+-            The current value of the keyboard backlight brightness.
+-          </doc:summary>
+-        </doc:doc>
+-      </arg>
+-      <doc:doc>
+-        <doc:description>
+-          <doc:para>
+-            Get the brightness level of the keyboard backlight.
+-          </doc:para>
+-        </doc:description>
+-        <doc:errors>
+-          <doc:error name="&ERROR_GENERAL;">if an error occurred while getting the brightness</doc:error>
+-        </doc:errors>
+-      </doc:doc>
++      </arg>
+     </method>
+ 
+     <!-- ************************************************************ -->
+     <method name="SetBrightness">
+       <arg name="value" direction="in" type="i">
+-        <doc:doc>
+-          <doc:summary>
+-            The value to set the KbdBacklight brightness.
+-          </doc:summary>
+-        </doc:doc>
+-      </arg>
+-      <doc:doc>
+-        <doc:description>
+-          <doc:para>
+-            Set the brightness level of the keyboard backlight.
+-          </doc:para>
+-        </doc:description>
+-        <doc:errors>
+-          <doc:error name="&ERROR_GENERAL;">if an error occurred while setting the brightness</doc:error>
+-        </doc:errors>
+-      </doc:doc>
++      </arg>
+     </method>
+ 
+     <!-- ************************************************************ -->
+     <signal name="BrightnessChanged">
+       <arg name="value" direction="out" type="i">
+-        <doc:doc>
+-          <doc:summary>
+-            The new brightness value of the keyboard backlight.
+-          </doc:summary>
+-        </doc:doc>
+-      </arg>
+-      <doc:doc>
+-        <doc:description>
+-          <doc:para>
+-	    The keyboard backlight brightness level has changed.
+-          </doc:para>
+-        </doc:description>
+-      </doc:doc>
++      </arg>
+     </signal>
+ 
+     <signal name="BrightnessChangedWithSource">
+       <arg name="value" direction="out" type="i">
+-        <doc:doc>
+-          <doc:summary>
+-            The new brightness value of the keyboard backlight.
+-          </doc:summary>
+-        </doc:doc>
+       </arg>
+       <arg name="source" direction="out" type="s">
+-        <doc:doc>
+-          <doc:summary>
+-            Source of the keyboard backlight brightness change, either
+-            "external" if SetBrightness was called, or "internal" if the
+-            hardware changed the keyboard brightness itself (automatically or
+-            through a firmware-handled hotkey being pressed).
+-          </doc:summary>
+-        </doc:doc>
+-      </arg>
+-      <doc:doc>
+-        <doc:description>
+-          <doc:para>
+-	    The keyboard backlight brightness level has changed including
+-	    information about the source of the change.
+-          </doc:para>
+-        </doc:description>
+-      </doc:doc>
++      </arg>
+     </signal>
+ 
+   </interface>
+diff '--color=auto' -uPNr -x .clang-format powerdevil-6.8.4/daemon/dbus/org.freedesktop.UPower.xml powerdevil-6.8.4/daemon/dbus/org.freedesktop.UPower.xml
+--- powerdevil-6.8.4/daemon/dbus/org.freedesktop.UPower.xml	2026-12-01 07:48:29.000000000 +0000
++++ powerdevil-6.8.4/daemon/dbus/org.freedesktop.UPower.xml	2026-12-29 17:23:43.078579274 +0000
+@@ -4,199 +4,58 @@
+ <node name="/" xmlns:doc="http://www.freedesktop.org/dbus/1.0/doc.dtd">
+ 
+   <interface name="org.freedesktop.UPower">
+-    <doc:doc>
+-      <doc:description>
+-        <doc:para>
+-          The UPower service is available via the system message
+-          bus. To access the service, use
+-          the <doc:tt>org.freedesktop.UPower</doc:tt> interface on
+-          the <doc:tt>/org/freedesktop/UPower</doc:tt> object on
+-          the D-Bus system bus service with the well-known
+-          name <doc:tt>org.freedesktop.UPower</doc:tt>.
+-        </doc:para>
+-        <doc:para>
+-          <doc:example language="shell" title="simple example">
+-            <doc:code>
+-$ dbus-send --print-reply \
+-            --system \
+-            --dest=org.freedesktop.UPower \
+-            /org/freedesktop/UPower \
+-            org.freedesktop.UPower.EnumerateDevices
+-
+-method return sender=:1.386 -> dest=:1.451 reply_serial=2
+-   array [
+-      object path "/org/freedesktop/UPower/devices/line_power_AC"
+-      object path "/org/freedesktop/UPower/devices/battery_BAT0"
+-   ]
+-            </doc:code>
+-          </doc:example>
+-        </doc:para>
+-      </doc:description>
+-    </doc:doc>
+ 
+     <!-- ************************************************************ -->
+ 
+     <method name="EnumerateDevices">
+       <annotation name="org.freedesktop.DBus.GLib.Async" value=""/>
+       <arg name="devices" direction="out" type="ao">
+-        <doc:doc><doc:summary>An array of object paths for devices.</doc:summary></doc:doc>
+       </arg>
+ 
+-      <doc:doc>
+-        <doc:description>
+-          <doc:para>
+-            Enumerate all power objects on the system.
+-          </doc:para>
+-        </doc:description>
+-      </doc:doc>
+     </method>
+ 
+     <method name="GetDisplayDevice">
+       <annotation name="org.freedesktop.DBus.GLib.Async" value=""/>
+       <arg name="device" direction="out" type="o">
+-        <doc:doc><doc:summary>An object path for the "display device.</doc:summary></doc:doc>
+       </arg>
+ 
+-      <doc:doc>
+-        <doc:description>
+-          <doc:para>
+-            Get the object to the "display device", a composite device that represents the
+-            status icon to show in desktop environments. You can also access the object directly
+-            as its path is guaranteed to be /org/freedesktop/UPower/devices/DisplayDevice.
+-            The following standard org.freedesktop.UPower.Device
+-            properties will be defined (only <doc:ref type="property" to="Source:IsPresent">IsPresent</doc:ref> takes a special meaning):
+-            <doc:list>
+-              <doc:item>
+-                <doc:term>Type</doc:term><doc:definition>the type of the display device, UPS or Battery. Note that this value can change, as opposed to real devices.</doc:definition>
+-              </doc:item>
+-              <doc:item>
+-                <doc:term>State</doc:term><doc:definition>the power state of the display device, such as Charging or Discharging.</doc:definition>
+-              </doc:item>
+-              <doc:item>
+-                <doc:term>Percentage</doc:term><doc:definition>the amount of energy left on the device.</doc:definition>
+-              </doc:item>
+-              <doc:item>
+-                <doc:term>Energy</doc:term><doc:definition>Amount of energy (measured in Wh) currently available in the power source.</doc:definition>
+-              </doc:item>
+-              <doc:item>
+-                <doc:term>EnergyFull</doc:term><doc:definition>Amount of energy (measured in Wh) in the power source when it's considered full.</doc:definition>
+-              </doc:item>
+-              <doc:item>
+-                <doc:term>EnergyRate</doc:term><doc:definition>Amount of energy being drained from the source, measured in W. If positive, the source is being discharged, if negative it's being charged.</doc:definition>
+-              </doc:item>
+-              <doc:item>
+-                <doc:term>TimeToEmpty</doc:term><doc:definition>Number of seconds until the power source is considered empty.</doc:definition>
+-              </doc:item>
+-              <doc:item>
+-                <doc:term>TimeToFull</doc:term><doc:definition>Number of seconds until the power source is considered full.</doc:definition>
+-              </doc:item>
+-              <doc:item>
+-                <doc:term>IsPresent</doc:term><doc:definition>Whether a status icon using this information should be presented.</doc:definition>
+-              </doc:item>
+-              <doc:item>
+-                <doc:term>IconName</doc:term><doc:definition>An icon name representing the device state.</doc:definition>
+-              </doc:item>
+-              <doc:item>
+-                <doc:term>WarningLevel</doc:term><doc:definition>The same as the overall <doc:ref type="property" to="Source:WarningLevel">WarningLevel</doc:ref></doc:definition>
+-              </doc:item>
+-            </doc:list>
+-          </doc:para>
+-        </doc:description>
+-      </doc:doc>
+     </method>
+ 
+     <method name="GetCriticalAction">
+       <annotation name="org.freedesktop.DBus.GLib.Async" value=""/>
+       <arg name="action" direction="out" type="s">
+-        <doc:doc><doc:summary>A string representing the critical action configured and available.</doc:summary></doc:doc>
+       </arg>
+ 
+-      <doc:doc>
+-        <doc:description>
+-          <doc:para>
+-            When the system's power supply is critical (critically low batteries or UPS),
+-            the system will take this action. Possible values are:
+-            <doc:list>
+-              <doc:item>
+-                <doc:term>HybridSleep</doc:term>
+-              </doc:item>
+-              <doc:item>
+-                <doc:term>Hibernate</doc:term>
+-              </doc:item>
+-              <doc:item>
+-                <doc:term>PowerOff</doc:term>
+-              </doc:item>
+-            </doc:list>
+-          </doc:para>
+-        </doc:description>
+-      </doc:doc>
+     </method>
+ 
+     <!-- ************************************************************ -->
+ 
+     <signal name="DeviceAdded">
+       <arg name="device" type="o">
+-        <doc:doc><doc:summary>Object path of device that was added.</doc:summary></doc:doc>
+       </arg>
+ 
+-      <doc:doc>
+-        <doc:description>
+-          <doc:para>
+-            Emitted when a device is added.
+-          </doc:para>
+-        </doc:description>
+-      </doc:doc>
+     </signal>
+ 
+     <!-- ************************************************************ -->
+ 
+     <signal name="DeviceRemoved">
+       <arg name="device" type="o">
+-        <doc:doc><doc:summary>Object path of device that was removed.</doc:summary></doc:doc>
+       </arg>
+ 
+-      <doc:doc>
+-        <doc:description>
+-          <doc:para>
+-            Emitted when a device is removed.
+-          </doc:para>
+-        </doc:description>
+-      </doc:doc>
+     </signal>
+ 
+     <!-- ************************************************************ -->
+ 
+     <property name="DaemonVersion" type="s" access="read">
+-      <doc:doc><doc:description><doc:para>
+-            Version of the running daemon, e.g. <doc:tt>002</doc:tt>.
+-      </doc:para></doc:description></doc:doc>
+     </property>
+ 
+     <property name="OnBattery" type="b" access="read">
+-      <doc:doc><doc:description><doc:para>
+-            Indicates whether the system is running on battery power.
+-            This property is provided for convenience.
+-      </doc:para></doc:description></doc:doc>
+     </property>
+ 
+     <property name="LidIsClosed" type="b" access="read">
+-      <doc:doc>
+-        <doc:description>
+-          <doc:para>
+-            Indicates if the laptop lid is closed where the display cannot be seen.
+-          </doc:para>
+-        </doc:description>
+-      </doc:doc>
+     </property>
+ 
+     <property name="LidIsPresent" type="b" access="read">
+-      <doc:doc>
+-        <doc:description>
+-          <doc:para>
+-            If the system has a lid device.
+-          </doc:para>
+-        </doc:description>
+-      </doc:doc>
+     </property>
+ 
+   </interface>
+diff '--color=auto' -uPNr -x .clang-format powerdevil-6.8.4/daemon/powerdevilmigrateconfig.cpp powerdevil-6.8.4/daemon/powerdevilmigrateconfig.cpp
+--- powerdevil-6.8.4/daemon/powerdevilmigrateconfig.cpp	2026-12-01 07:48:29.000000000 +0000
++++ powerdevil-6.8.4/daemon/powerdevilmigrateconfig.cpp	2026-12-29 17:02:48.965234285 +0000
+@@ -65,7 +65,7 @@
+     }
+ 
+     migrationGroup.writeEntry("MigratedActivitiesToPlasma6", "powerdevilrc");
+-    profilesConfig->sync();
++    profilesConfig->syncNow();
+ }
+ 
+ void ensureLockScreenIdleTimeoutInKScreenLockerKCM(int seconds)
+@@ -76,7 +76,7 @@
+         group.deleteEntry("Autolock"); // reset to default true value
+         group.writeEntry("Timeout", std::max(1, std::min(group.readEntry("Timeout", 5), seconds / 60)));
+     }
+-    lockerConfig->sync();
++    lockerConfig->syncNow();
+ }
+ 
+ void migrateProfilesConfig(KSharedConfig::Ptr profilesConfig, bool isMobile, bool isVM, bool canSuspend)
+@@ -236,7 +236,7 @@
+     }
+ 
+     migrationGroup.writeEntry("MigratedProfilesToPlasma6", "powerdevilrc");
+-    profilesConfig->sync();
++    profilesConfig->syncNow();
+ }
+ 
+ void migrateConfig(bool isMobile, bool isVM, bool canSuspend)

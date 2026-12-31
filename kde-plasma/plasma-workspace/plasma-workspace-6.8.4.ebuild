@@ -15,7 +15,7 @@ LICENSE="GPL-2" # TODO: CHECK
 SLOT="6"
 KEYWORDS="~amd64 ~arm64 ~ppc64 ~x86"
 IUSE="appstream +fontconfig flatpak +ksysguard networkmanager +policykit
-screencast +semantic-desktop systemd telemetry +wallpaper-metadata +X"
+screencast +semantic-desktop systemd telemetry +wallpaper-metadata +X wayland"
 
 REQUIRED_USE="fontconfig? ( X )"
 RESTRICT="test"
@@ -26,9 +26,9 @@ RESTRICT="test"
 # kde-plasma/kscreenlocker: ScreenSaverDBusInterface REQUIRED
 COMMON_DEPEND="
 	dev-libs/icu:=
-	>=dev-libs/wayland-1.15
+	wayland? ( >=dev-libs/wayland-1.15 )
 	>=dev-qt/qt5compat-${QTMIN}:6[qml]
-	>=dev-qt/qtbase-${QTMIN}:6=[dbus,gui,libinput,network,opengl,sql,sqlite,wayland,widgets,xml]
+	>=dev-qt/qtbase-${QTMIN}:6=[dbus,gui,libinput,network,opengl,sql,sqlite,wayland?,widgets,xml]
 	>=dev-qt/qtdeclarative-${QTMIN}:6[widgets]
 	>=dev-qt/qtlocation-${QTMIN}:6
 	>=dev-qt/qtpositioning-${QTMIN}:6
@@ -61,7 +61,7 @@ COMMON_DEPEND="
 	>=kde-frameworks/knotifications-${KFMIN}:6
 	>=kde-frameworks/kpackage-${KFMIN}:6
 	>=kde-frameworks/kparts-${KFMIN}:6
-	>=kde-frameworks/krunner-${KFMIN}:6
+	>=kde-frameworks/krunner-${KFMIN}:6[wayland?]
 	>=kde-frameworks/kservice-${KFMIN}:6
 	>=kde-frameworks/kstatusnotifieritem-${KFMIN}:6
 	>=kde-frameworks/ksvg-${KFMIN}:6
@@ -69,17 +69,18 @@ COMMON_DEPEND="
 	>=kde-frameworks/ktextwidgets-${KFMIN}:6
 	>=kde-frameworks/kwallet-${KFMIN}:6
 	>=kde-frameworks/kwidgetsaddons-${KFMIN}:6
-	>=kde-frameworks/kwindowsystem-${KFMIN}:6[X?]
+	>=kde-frameworks/kwindowsystem-${KFMIN}:6[X?,wayland?]
 	>=kde-frameworks/kxmlgui-${KFMIN}:6
 	>=kde-frameworks/prison-${KFMIN}:6[qml]
 	>=kde-frameworks/solid-${KFMIN}:6
 	>=kde-plasma/knighttime-${KDE_CATV}:6
-	>=kde-plasma/kscreenlocker-${KDE_CATV}:6
-	>=kde-plasma/kwayland-${KDE_CATV}:6
-	>=kde-plasma/kwin-${KDE_CATV}:6
-	>=kde-plasma/layer-shell-qt-${KDE_CATV}:6
-	>=kde-plasma/libkscreen-${KDE_CATV}:6
-	>=kde-plasma/libplasma-${KDE_CATV}:6=
+	>=kde-plasma/kscreenlocker-${KDE_CATV}:6[wayland?]
+	wayland? ( >=kde-plasma/kwayland-${KDE_CATV}:6 )
+	wayland? ( >=kde-plasma/kwin-${KDE_CATV}:6 )
+	X? ( >=kde-plasma/kwin-x11-${KDE_CATV}:6 )
+	wayland? ( >=kde-plasma/layer-shell-qt-${KDE_CATV}:6 )
+	>=kde-plasma/libkscreen-${KDE_CATV}:6[wayland?]
+	>=kde-plasma/libplasma-${KDE_CATV}:6=[wayland?]
 	>=kde-plasma/plasma-activities-${KDE_CATV}:6=
 	>=kde-plasma/plasma-activities-stats-${KDE_CATV}:6
 	>=kde-plasma/union-${KDE_CATV}:6
@@ -117,7 +118,7 @@ COMMON_DEPEND="
 	)
 "
 DEPEND="${COMMON_DEPEND}
-	>=dev-libs/plasma-wayland-protocols-1.23.0
+	wayland? ( >=dev-libs/plasma-wayland-protocols-1.23.0 )
 	dev-libs/qcoro
 	>=dev-qt/qtbase-${QTMIN}:6[concurrent]
 	test? ( screencast? ( >=media-video/pipewire-0.3:* ) )
@@ -148,8 +149,9 @@ RDEPEND="${COMMON_DEPEND}
 	screencast? ( >=media-video/pipewire-0.3:* )
 "
 BDEPEND="
-	>=dev-qt/qtbase-${QTMIN}:6[wayland]
-	>=dev-util/wayland-scanner-1.19.0
+	wayland? ( >=dev-qt/qtbase-${QTMIN}:6[wayland] )
+	X? ( >=dev-qt/qtbase-${QTMIN}:6[X] )
+	wayland? ( >=dev-util/wayland-scanner-1.19.0 )
 	>=kde-frameworks/kcmutils-${KFMIN}:6
 	virtual/pkgconfig
 	test? (
@@ -160,6 +162,7 @@ BDEPEND="
 
 PATCHES=(
 	"${FILESDIR}/${PN}-5.22.5-krunner-cwd-at-home.patch" # TODO upstream: KDE-bug 432975, bug 767478
+	"${FILESDIR}/plasma-workspace-wayland-optional.patch"
 )
 
 pkg_setup() {
@@ -202,6 +205,7 @@ src_configure() {
 		$(cmake_use_find_package semantic-desktop KF6Baloo)
 		$(cmake_use_find_package telemetry KF6UserFeedback)
 		$(cmake_use_find_package wallpaper-metadata KExiv2Qt6)
+		-DWITH_WAYLAND=$(usex wayland ON OFF)
 	)
 
 	ecm_src_configure

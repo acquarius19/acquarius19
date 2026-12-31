@@ -1,0 +1,512 @@
+diff '--color=auto' -uPNr -x .clang-format a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-12-04 03:56:33.000000000 +0000
++++ b/CMakeLists.txt	2026-12-30 22:05:05.155300413 +0000
+@@ -54,7 +54,9 @@
+     set(GWENVIEW_SEMANTICINFO_BACKEND_BALOO ON)
+ endif()
+ 
+-if (APPLE OR HAIKU OR NOT UNIX)
++option(WITH_WAYLAND "Build with Wayland gestures support" ON)
++
++if (APPLE OR HAIKU OR NOT UNIX OR NOT WITH_WAYLAND)
+     set(GWENVIEW_NO_WAYLAND_GESTURES ON)
+ endif()
+ 
+diff '--color=auto' -uPNr -x .clang-format a/app/browsemainpage.cpp b/app/browsemainpage.cpp
+--- a/app/browsemainpage.cpp	2026-12-04 03:56:33.000000000 +0000
++++ b/app/browsemainpage.cpp	2026-12-30 22:27:48.328583144 +0000
+@@ -347,9 +347,22 @@
+     connect(d->mDirModel, &SortedDirModel::modelReset, this, &BrowseMainPage::slotDirModelReset);
+     connect(thumbnailView(), &ThumbnailView::selectionChangedSignal, this, &BrowseMainPage::slotSelectionChanged);
+ 
+-    connect(qApp, &QApplication::paletteChanged, this, [this]() {
+-        d->applyPalette(window()->isFullScreen());
+-    });
++    {
++        auto *paletteWatcher = new QObject(this);
++        struct PaletteFilter : QObject {
++            std::function<void()> onChange;
++            bool eventFilter(QObject *watched, QEvent *event) override {
++                if (watched == QCoreApplication::instance() && event->type() == QEvent::ApplicationPaletteChange) {
++                    onChange();
++                }
++                return false;
++            }
++        };
++        auto *filter = new PaletteFilter;
++        filter->setParent(paletteWatcher);
++        filter->onChange = [this]() { d->applyPalette(window()->isFullScreen()); };
++        QCoreApplication::instance()->installEventFilter(filter);
++    }
+ 
+     installEventFilter(this);
+ }
+diff '--color=auto' -uPNr -x .clang-format a/app/fullscreencontent.cpp b/app/fullscreencontent.cpp
+--- a/app/fullscreencontent.cpp	2026-12-04 03:56:33.000000000 +0000
++++ b/app/fullscreencontent.cpp	2026-12-30 22:25:37.175254678 +0000
+@@ -462,7 +462,13 @@
+ 
+     // Show menu below its button
+     QPoint pos;
+-    QWidget *button = mOptionsAction->associatedWidgets().constFirst();
++    QWidget *button = nullptr;
++    for (QObject *obj : mOptionsAction->associatedObjects()) {
++        if (auto *w = qobject_cast<QWidget *>(obj)) {
++            button = w;
++            break;
++        }
++    }
+     Q_ASSERT(button);
+     qCWarning(GWENVIEW_APP_LOG) << button << button->geometry();
+     if (QApplication::isRightToLeft()) {
+diff '--color=auto' -uPNr -x .clang-format a/app/gvcore.cpp b/app/gvcore.cpp
+--- a/app/gvcore.cpp	2026-12-04 03:56:33.000000000 +0000
++++ b/app/gvcore.cpp	2026-12-30 22:27:48.328583144 +0000
+@@ -23,6 +23,9 @@
+ 
+ // Qt
+ #include <QApplication>
++#include <QCoreApplication>
++#include <QEvent>
++#include <functional>
+ #include <QHBoxLayout>
+ #include <QImageWriter>
+ #include <QLabel>
+@@ -336,9 +339,22 @@
+     d->setupPalettes();
+ 
+     connect(GwenviewConfig::self(), SIGNAL(configChanged()), SLOT(slotConfigChanged()));
+-    connect(qApp, &QApplication::paletteChanged, this, [this]() {
+-        d->setupPalettes();
+-    });
++    {
++        auto *paletteWatcher = new QObject(this);
++        struct PaletteFilter : QObject {
++            std::function<void()> onChange;
++            bool eventFilter(QObject *watched, QEvent *event) override {
++                if (watched == QCoreApplication::instance() && event->type() == QEvent::ApplicationPaletteChange) {
++                    onChange();
++                }
++                return false;
++            }
++        };
++        auto *filter = new PaletteFilter;
++        filter->setParent(paletteWatcher);
++        filter->onChange = [this]() { d->setupPalettes(); };
++        QCoreApplication::instance()->installEventFilter(filter);
++    }
+ }
+ 
+ GvCore::~GvCore()
+diff '--color=auto' -uPNr -x .clang-format a/app/main.cpp b/app/main.cpp
+--- a/app/main.cpp	2026-12-04 03:56:33.000000000 +0000
++++ b/app/main.cpp	2026-12-30 22:25:37.175254678 +0000
+@@ -169,8 +169,10 @@
+ {
+     // enable AVIF/HEIF/JPEG-XL metadata support
+ #ifdef EXV_ENABLE_BMFF
++#if !EXIV2_TEST_VERSION(0, 28, 0)
+     Exiv2::enableBMFF(true);
+ #endif
++#endif
+ 
+ #ifdef HAVE_TIFF
+     TIFFSetWarningHandler(handleTiffWarning);
+diff '--color=auto' -uPNr -x .clang-format a/app/startmainpage.cpp b/app/startmainpage.cpp
+--- a/app/startmainpage.cpp	2026-12-04 03:56:33.000000000 +0000
++++ b/app/startmainpage.cpp	2026-12-30 22:27:48.328583144 +0000
+@@ -182,9 +182,22 @@
+     d->updateHistoryTab();
+     connect(GwenviewConfig::self(), &GwenviewConfig::configChanged, this, &StartMainPage::loadConfig);
+ 
+-    connect(qApp, &QApplication::paletteChanged, this, [this]() {
+-        applyPalette(d->mGvCore->palette(GvCore::NormalViewPalette));
+-    });
++    {
++        auto *paletteWatcher = new QObject(this);
++        struct PaletteFilter : QObject {
++            std::function<void()> onChange;
++            bool eventFilter(QObject *watched, QEvent *event) override {
++                if (watched == QCoreApplication::instance() && event->type() == QEvent::ApplicationPaletteChange) {
++                    onChange();
++                }
++                return false;
++            }
++        };
++        auto *filter = new PaletteFilter;
++        filter->setParent(paletteWatcher);
++        filter->onChange = [this]() { applyPalette(d->mGvCore->palette(GvCore::NormalViewPalette)); };
++        QCoreApplication::instance()->installEventFilter(filter);
++    }
+ 
+     d->mRecentFoldersView->setFocus();
+ 
+diff '--color=auto' -uPNr -x .clang-format a/app/viewmainpage.cpp b/app/viewmainpage.cpp
+--- a/app/viewmainpage.cpp	2026-12-04 03:56:33.000000000 +0000
++++ b/app/viewmainpage.cpp	2026-12-30 22:27:48.328583144 +0000
+@@ -22,6 +22,9 @@
+ 
+ // Qt
+ #include <QApplication>
++#include <QCoreApplication>
++#include <QEvent>
++#include <functional>
+ #include <QCheckBox>
+ #include <QItemSelectionModel>
+ #include <QMenu>
+@@ -440,9 +443,22 @@
+     connect(d->mThumbnailBar, &ThumbnailBarView::rowsInsertedSignal, this, &ViewMainPage::slotDirModelItemsAddedOrRemoved);
+     connect(d->mThumbnailBar, &ThumbnailBarView::rowsRemovedSignal, this, &ViewMainPage::slotDirModelItemsAddedOrRemoved);
+ 
+-    connect(qApp, &QApplication::paletteChanged, this, [this]() {
+-        d->applyPalette(window()->isFullScreen());
+-    });
++    {
++        auto *paletteWatcher = new QObject(this);
++        struct PaletteFilter : QObject {
++            std::function<void()> onChange;
++            bool eventFilter(QObject *watched, QEvent *event) override {
++                if (watched == QCoreApplication::instance() && event->type() == QEvent::ApplicationPaletteChange) {
++                    onChange();
++                }
++                return false;
++            }
++        };
++        auto *filter = new PaletteFilter;
++        filter->setParent(paletteWatcher);
++        filter->onChange = [this]() { d->applyPalette(window()->isFullScreen()); };
++        QCoreApplication::instance()->installEventFilter(filter);
++    }
+ 
+     installEventFilter(this);
+ }
+diff '--color=auto' -uPNr -x .clang-format a/lib/document/savejob.cpp b/lib/document/savejob.cpp
+--- a/lib/document/savejob.cpp	2026-12-04 03:56:33.000000000 +0000
++++ b/lib/document/savejob.cpp	2026-12-30 22:09:28.288623977 +0000
+@@ -91,7 +91,12 @@
+     } else {
+         d->mTemporaryFile.reset(new QTemporaryFile);
+         d->mTemporaryFile->setAutoRemove(true);
+-        d->mTemporaryFile->open();
++        if (!d->mTemporaryFile->open()) {
++            setError(UserDefinedError + 1);
++            setErrorText(d->mTemporaryFile->errorString());
++            emitResult();
++            return;
++        }
+         fileName = d->mTemporaryFile->fileName();
+     }
+ 
+diff '--color=auto' -uPNr -x .clang-format a/lib/documentview/documentviewcontroller.cpp b/lib/documentview/documentviewcontroller.cpp
+--- a/lib/documentview/documentviewcontroller.cpp	2026-12-04 03:56:33.000000000 +0000
++++ b/lib/documentview/documentviewcontroller.cpp	2026-12-30 22:20:21.698599722 +0000
+@@ -308,19 +308,31 @@
+ 
+     connect(d->mBackgroundColorModeAuto, &QAction::triggered, this, [this]() {
+         d->mView->setBackgroundColorMode(DocumentView::BackgroundColorMode::Auto);
+-        qApp->paletteChanged(qApp->palette());
++        {
++            QEvent ev(QEvent::ApplicationPaletteChange);
++            QCoreApplication::sendEvent(d->mView, &ev);
++        }
+     });
+     connect(d->mBackgroundColorModeLight, &QAction::triggered, this, [this]() {
+         d->mView->setBackgroundColorMode(DocumentView::BackgroundColorMode::Light);
+-        qApp->paletteChanged(qApp->palette());
++        {
++            QEvent ev(QEvent::ApplicationPaletteChange);
++            QCoreApplication::sendEvent(d->mView, &ev);
++        }
+     });
+     connect(d->mBackgroundColorModeNeutral, &QAction::triggered, this, [this]() {
+         d->mView->setBackgroundColorMode(DocumentView::BackgroundColorMode::Neutral);
+-        qApp->paletteChanged(qApp->palette());
++        {
++            QEvent ev(QEvent::ApplicationPaletteChange);
++            QCoreApplication::sendEvent(d->mView, &ev);
++        }
+     });
+     connect(d->mBackgroundColorModeDark, &QAction::triggered, this, [this]() {
+         d->mView->setBackgroundColorMode(DocumentView::BackgroundColorMode::Dark);
+-        qApp->paletteChanged(qApp->palette());
++        {
++            QEvent ev(QEvent::ApplicationPaletteChange);
++            QCoreApplication::sendEvent(d->mView, &ev);
++        }
+     });
+ 
+     d->updateActions();
+diff '--color=auto' -uPNr -x .clang-format a/lib/touch/doubletap.cpp b/lib/touch/doubletap.cpp
+--- a/lib/touch/doubletap.cpp	2026-12-04 03:56:33.000000000 +0000
++++ b/lib/touch/doubletap.cpp	2026-12-30 22:23:36.928592474 +0000
+@@ -74,14 +74,14 @@
+         d->mIsOnlyTap = true;
+         if (d->mLastDoupleTapTimestamp == 0)
+             d->mLastDoupleTapTimestamp = touchEvent->timestamp() - Touch_Helper::Touch::doubleTapInterval;
+-        state->setHotSpot(touchEvent->touchPoints().first().screenPos());
++        state->setHotSpot(touchEvent->points().first().globalPosition());
+         return MayBeGesture;
+     }
+ 
+     case QEvent::TouchUpdate: {
+         auto touchEvent = static_cast<QTouchEvent *>(event);
+         const qint64 now = touchEvent->timestamp();
+-        state->setHotSpot(touchEvent->touchPoints().first().screenPos());
++        state->setHotSpot(touchEvent->points().first().globalPosition());
+ 
+         if (d->mIsOnlyTap && now - d->mTouchBeginnTimestamp < Touch_Helper::Touch::maxTimeForTap && Touch_Helper::touchStationary(event)) {
+             d->mIsOnlyTap = true;
+@@ -102,7 +102,7 @@
+             // to suppress fast successively double tap gestures
+             if (now - d->mLastDoupleTapTimestamp > Touch_Helper::Touch::doubleTapInterval) {
+                 d->mLastTapTimestamp = 0;
+-                state->setHotSpot(touchEvent->touchPoints().first().screenPos());
++                state->setHotSpot(touchEvent->points().first().globalPosition());
+                 d->mLastDoupleTapTimestamp = now;
+                 return FinishGesture;
+             }
+diff '--color=auto' -uPNr -x .clang-format a/lib/touch/oneandtwofingerswipe.cpp b/lib/touch/oneandtwofingerswipe.cpp
+--- a/lib/touch/oneandtwofingerswipe.cpp	2026-12-04 03:56:33.000000000 +0000
++++ b/lib/touch/oneandtwofingerswipe.cpp	2026-12-30 22:22:14.208595546 +0000
+@@ -73,17 +73,17 @@
+         auto touchEvent = static_cast<QTouchEvent *>(event);
+         d->mTouchBeginnTimestamp = touchEvent->timestamp();
+         d->mGestureAlreadyTriggered = false;
+-        state->setHotSpot(touchEvent->touchPoints().first().screenPos());
++        state->setHotSpot(touchEvent->points().first().globalPosition());
+         return MayBeGesture;
+     }
+ 
+     case QEvent::TouchUpdate: {
+         auto touchEvent = static_cast<QTouchEvent *>(event);
+         const qint64 now = touchEvent->timestamp();
+-        const QPointF distance = touchEvent->touchPoints().first().startPos() - touchEvent->touchPoints().first().pos();
+-        state->setHotSpot(touchEvent->touchPoints().first().screenPos());
++        const QPointF distance = touchEvent->points().first().pressPosition() - touchEvent->points().first().position();
++        state->setHotSpot(touchEvent->points().first().globalPosition());
+ 
+-        if (touchEvent->touchPoints().size() >> 2) {
++        if (touchEvent->points().size() >> 2) {
+             d->mGestureAlreadyTriggered = false;
+             return CancelGesture;
+         }
+diff '--color=auto' -uPNr -x .clang-format a/lib/touch/tapholdandmoving.cpp b/lib/touch/tapholdandmoving.cpp
+--- a/lib/touch/tapholdandmoving.cpp	2026-12-04 03:56:33.000000000 +0000
++++ b/lib/touch/tapholdandmoving.cpp	2026-12-30 22:22:14.208595546 +0000
+@@ -73,7 +73,7 @@
+         d->mTouchBeginnTimestamp = touchEvent->timestamp();
+         d->mGestureTriggered = false;
+         d->mTouchPointStationary = true;
+-        state->setHotSpot(touchEvent->touchPoints().first().screenPos());
++        state->setHotSpot(touchEvent->points().first().globalPosition());
+         d->mLastGestureState = Qt::NoGesture;
+         return MayBeGesture;
+     }
+@@ -81,16 +81,16 @@
+     case QEvent::TouchUpdate: {
+         auto touchEvent = static_cast<QTouchEvent *>(event);
+         const qint64 now = touchEvent->timestamp();
+-        const QPoint pos = touchEvent->touchPoints().first().pos().toPoint();
+-        state->setHotSpot(touchEvent->touchPoints().first().screenPos());
++        const QPoint pos = touchEvent->points().first().position().toPoint();
++        state->setHotSpot(touchEvent->points().first().globalPosition());
+ 
+-        if (touchEvent->touchPoints().size() >> 1) {
++        if (touchEvent->points().size() >> 1) {
+             d->mGestureTriggered = false;
+             d->mLastGestureState = Qt::GestureCanceled;
+             return CancelGesture;
+         }
+ 
+-        if (touchEvent->touchPoints().size() == 1 && d->mLastGestureState != Qt::GestureCanceled) {
++        if (touchEvent->points().size() == 1 && d->mLastGestureState != Qt::GestureCanceled) {
+             if (!d->mGestureTriggered && d->mTouchPointStationary && now - d->mTouchBeginnTimestamp >= Touch_Helper::Touch::durationForTapHold) {
+                 d->mGestureTriggered = true;
+             }
+@@ -107,7 +107,7 @@
+ 
+     case QEvent::TouchEnd: {
+         auto touchEvent = static_cast<QTouchEvent *>(event);
+-        state->setHotSpot(touchEvent->touchPoints().first().screenPos());
++        state->setHotSpot(touchEvent->points().first().globalPosition());
+         if (d->mGestureTriggered) {
+             d->mLastGestureState = Qt::GestureFinished;
+             return FinishGesture;
+diff '--color=auto' -uPNr -x .clang-format a/lib/touch/touch.cpp b/lib/touch/touch.cpp
+--- a/lib/touch/touch.cpp	2026-12-04 03:56:33.000000000 +0000
++++ b/lib/touch/touch.cpp	2026-12-30 22:22:14.208595546 +0000
+@@ -121,8 +121,8 @@
+         d->mLastTouchTimeStamp = QDateTime::currentMSecsSinceEpoch();
+         // because we suppress the making of mouse event through Qt, we need to make our own one finger panning
+         // but only if no TapHoldandMovingGesture is active (Drag and Drop action)
+-        if (touchEvent->touchPoints().size() == 1 && !getTapHoldandMovingGestureActive()) {
+-            const QPointF delta = touchEvent->touchPoints().first().lastPos() - touchEvent->touchPoints().first().pos();
++        if (touchEvent->points().size() == 1 && !getTapHoldandMovingGestureActive()) {
++            const QPointF delta = touchEvent->points().first().lastPosition() - touchEvent->points().first().position();
+             Q_EMIT PanTriggered(delta);
+         }
+         return true;
+diff '--color=auto' -uPNr -x .clang-format a/lib/touch/touch_helper.cpp b/lib/touch/touch_helper.cpp
+--- a/lib/touch/touch_helper.cpp	2026-12-04 03:56:33.000000000 +0000
++++ b/lib/touch/touch_helper.cpp	2026-12-30 22:23:36.928592474 +0000
+@@ -43,8 +43,8 @@
+ QPoint simpleTouchPosition(QEvent *event, int at)
+ {
+     if (auto touchEvent = static_cast<QTouchEvent *>(event)) {
+-        if (touchEvent->touchPoints().size() > at) {
+-            return touchEvent->touchPoints().at(at).pos().toPoint();
++        if (touchEvent->points().size() > at) {
++            return touchEvent->points().at(at).position().toPoint();
+         }
+     }
+     return QPoint(-1, -1);
+@@ -53,7 +53,7 @@
+ bool touchStationary(QEvent *event)
+ {
+     if (auto touchEvent = static_cast<QTouchEvent *>(event)) {
+-        const QPointF distance = touchEvent->touchPoints().first().startPos() - touchEvent->touchPoints().first().pos();
++        const QPointF distance = touchEvent->points().first().pressPosition() - touchEvent->points().first().position();
+         if (distance.manhattanLength() <= Touch::wiggleRoomForTap) {
+             return true;
+         }
+diff '--color=auto' -uPNr -x .clang-format a/lib/touch/twofingerpan.cpp b/lib/touch/twofingerpan.cpp
+--- a/lib/touch/twofingerpan.cpp	2026-12-04 03:56:33.000000000 +0000
++++ b/lib/touch/twofingerpan.cpp	2026-12-30 22:22:14.208595546 +0000
+@@ -74,24 +74,24 @@
+         d->mLastTouchTimestamp = touchEvent->timestamp();
+         d->mGestureTriggered = false;
+         state->setProperty("delayActive", true);
+-        state->setHotSpot(touchEvent->touchPoints().first().screenPos());
++        state->setHotSpot(touchEvent->points().first().globalPosition());
+         return TriggerGesture;
+     }
+ 
+     case QEvent::TouchUpdate: {
+         auto touchEvent = static_cast<QTouchEvent *>(event);
+         const qint64 now = touchEvent->timestamp();
+-        const QPointF pos = touchEvent->touchPoints().first().pos();
+-        state->setHotSpot(touchEvent->touchPoints().first().screenPos());
++        const QPointF pos = touchEvent->points().first().position();
++        state->setHotSpot(touchEvent->points().first().globalPosition());
+ 
+-        if (touchEvent->touchPoints().size() >> 2) {
++        if (touchEvent->points().size() >> 2) {
+             if (d->mGestureTriggered) {
+                 d->mGestureTriggered = false;
+             }
+             return CancelGesture;
+         }
+ 
+-        if (touchEvent->touchPoints().size() == 2) {
++        if (touchEvent->points().size() == 2) {
+             if (touchEvent->touchPointStates() & Qt::TouchPointReleased) {
+                 if (d->mGestureTriggered) {
+                     d->mGestureTriggered = false;
+@@ -103,8 +103,8 @@
+                 state->setProperty("delayActive", false);
+ 
+                 // Check if both touch points moving in the same direction
+-                const QVector2D vectorTouchPoint1 = QVector2D(touchEvent->touchPoints().at(0).startPos() - touchEvent->touchPoints().at(0).pos());
+-                const QVector2D vectorTouchPoint2 = QVector2D(touchEvent->touchPoints().at(1).startPos() - touchEvent->touchPoints().at(1).pos());
++                const QVector2D vectorTouchPoint1 = QVector2D(touchEvent->points().at(0).pressPosition() - touchEvent->points().at(0).position());
++                const QVector2D vectorTouchPoint2 = QVector2D(touchEvent->points().at(1).pressPosition() - touchEvent->points().at(1).position());
+                 QVector2D dotProduct = vectorTouchPoint1 * vectorTouchPoint2;
+ 
+                 // The dot product is greater than zero if both touch points moving in the same direction
+@@ -117,7 +117,7 @@
+                     dotProduct.setY(1);
+ 
+                 if (dotProduct.x() > 0 && dotProduct.y() > 0) {
+-                    const QPointF diff = (touchEvent->touchPoints().first().lastPos() - pos);
++                    const QPointF diff = (touchEvent->points().first().lastPosition() - pos);
+                     state->setProperty("delta", diff);
+                     d->mGestureTriggered = true;
+                     return TriggerGesture;
+@@ -128,7 +128,7 @@
+                         d->mGestureTriggered = false;
+                         return CancelGesture;
+                     } else {
+-                        const QPointF diff = (touchEvent->touchPoints().first().lastPos() - pos);
++                        const QPointF diff = (touchEvent->points().first().lastPosition() - pos);
+                         state->setProperty("delta", diff);
+                         d->mGestureTriggered = true;
+                         return TriggerGesture;
+@@ -148,7 +148,7 @@
+         auto touchEvent = static_cast<QTouchEvent *>(event);
+         if (d->mGestureTriggered) {
+             d->mGestureTriggered = false;
+-            state->setHotSpot(touchEvent->touchPoints().first().screenPos());
++            state->setHotSpot(touchEvent->points().first().globalPosition());
+             return FinishGesture;
+         }
+         break;
+diff '--color=auto' -uPNr -x .clang-format a/lib/touch/twofingertap.cpp b/lib/touch/twofingertap.cpp
+--- a/lib/touch/twofingertap.cpp	2026-12-04 03:56:33.000000000 +0000
++++ b/lib/touch/twofingertap.cpp	2026-12-30 22:23:36.928592474 +0000
+@@ -69,27 +69,27 @@
+     case QEvent::TouchBegin: {
+         auto touchEvent = static_cast<QTouchEvent *>(event);
+         d->mTouchBeginnTimestamp = touchEvent->timestamp();
+-        state->setHotSpot(touchEvent->touchPoints().first().screenPos());
++        state->setHotSpot(touchEvent->points().first().globalPosition());
+         d->mGestureTriggered = false;
+         return MayBeGesture;
+     }
+ 
+     case QEvent::TouchUpdate: {
+         auto touchEvent = static_cast<QTouchEvent *>(event);
+-        state->setHotSpot(touchEvent->touchPoints().first().screenPos());
++        state->setHotSpot(touchEvent->points().first().globalPosition());
+ 
+-        if (touchEvent->touchPoints().size() >> 2) {
++        if (touchEvent->points().size() >> 2) {
+             d->mGestureTriggered = false;
+             return CancelGesture;
+         }
+ 
+-        if (touchEvent->touchPoints().size() == 2) {
+-            if ((touchEvent->touchPoints().first().startPos() - touchEvent->touchPoints().first().pos()).manhattanLength()
++        if (touchEvent->points().size() == 2) {
++            if ((touchEvent->points().first().pressPosition() - touchEvent->points().first().position()).manhattanLength()
+                 > Touch_Helper::Touch::wiggleRoomForTap) {
+                 d->mGestureTriggered = false;
+                 return CancelGesture;
+             }
+-            if ((touchEvent->touchPoints().at(1).startPos() - touchEvent->touchPoints().at(1).pos()).manhattanLength()
++            if ((touchEvent->points().at(1).pressPosition() - touchEvent->points().at(1).position()).manhattanLength()
+                 > Touch_Helper::Touch::wiggleRoomForTap) {
+                 d->mGestureTriggered = false;
+                 return CancelGesture;
+diff '--color=auto' -uPNr -x .clang-format a/lib/zoomcombobox/zoomcombobox.cpp b/lib/zoomcombobox/zoomcombobox.cpp
+--- a/lib/zoomcombobox/zoomcombobox.cpp	2026-12-04 03:56:33.000000000 +0000
++++ b/lib/zoomcombobox/zoomcombobox.cpp	2026-12-30 22:22:14.208595546 +0000
+@@ -498,7 +498,7 @@
+         if (!action->isCheckable() || !action->isChecked()) {
+             action->trigger();
+         }
+-    } else if (itemData.canConvert(QMetaType::QReal)) {
++    } else if (itemData.canConvert<qreal>()) {
+         Q_EMIT zoomChanged(itemData.toReal());
+     }
+ }
+@@ -511,7 +511,7 @@
+     // The user has explicitly selected this zoom value so we
+     // remember it the same way as if they had typed it themselves.
+     QVariant itemData = this->itemData(index);
+-    if (!itemData.value<QAction *>() && itemData.canConvert(QMetaType::QReal)) {
++    if (!itemData.value<QAction *>() && itemData.canConvert<qreal>()) {
+         d->lastCustomZoomValue = itemData.toReal();
+     }
+ 
+diff '--color=auto' -uPNr -x .clang-format a/tests/auto/importertest.cpp b/tests/auto/importertest.cpp
+--- a/tests/auto/importertest.cpp	2026-12-04 03:56:33.000000000 +0000
++++ b/tests/auto/importertest.cpp	2026-12-30 22:25:37.175254678 +0000
+@@ -67,7 +67,7 @@
+     file.close();
+     data[data.size() / 2] = 255 - data[data.size() / 2];
+ 
+-    file.open(QIODevice::WriteOnly);
++    QVERIFY(file.open(QIODevice::WriteOnly));
+     file.write(data);
+     file.close();
+ 

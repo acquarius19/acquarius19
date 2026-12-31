@@ -1,0 +1,132 @@
+diff '--color=auto' -uPNr -x .clang-format a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-12-03 16:33:29.000000000 +0000
++++ b/CMakeLists.txt	2026-12-31 11:33:56.393008730 +0000
+@@ -73,3 +73,20 @@
+ kde_configure_git_pre_commit_hook(CHECKS CLANG_FORMAT)
+ 
+ feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)
++
++
++# --- Wayland / KWaylandExtras optional support ---
++option(WITH_WAYLAND "Enable KWaylandExtras/Wayland integration" ON)
++if(WITH_WAYLAND)
++    include(CheckIncludeFileCXX)
++    if(TARGET KF6::WindowSystem)
++        get_target_property(_kw_inc KF6::WindowSystem INTERFACE_INCLUDE_DIRECTORIES)
++        if(_kw_inc)
++            set(CMAKE_REQUIRED_INCLUDES ${_kw_inc})
++        endif()
++    endif()
++    check_include_file_cxx("KWaylandExtras" HAVE_KWAYLANDEXTRAS)
++    unset(CMAKE_REQUIRED_INCLUDES)
++else()
++    set(HAVE_KWAYLANDEXTRAS FALSE)
++endif()
+diff '--color=auto' -uPNr -x .clang-format a/src/CMakeLists.txt b/src/CMakeLists.txt
+--- a/src/CMakeLists.txt	2026-12-03 16:33:29.000000000 +0000
++++ b/src/CMakeLists.txt	2026-12-31 11:33:56.393008730 +0000
+@@ -43,6 +43,8 @@
+         PkgConfig::libavcodec)
+ # Set mpris2 as include dir so the qml plugin source can find it
+ target_include_directories(dragonmodule PRIVATE "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/mpris2>")
++
++target_compile_definitions(dragonmodule PRIVATE HAVE_KWAYLANDEXTRAS=$<BOOL:${HAVE_KWAYLANDEXTRAS}>)
+ ecm_finalize_qml_module(dragonmodule DESTINATION ${KDE_INSTALL_QMLDIR})
+ 
+ add_executable(dragon main.cpp)
+diff '--color=auto' -uPNr -x .clang-format a/src/fileopen.cpp b/src/fileopen.cpp
+--- a/src/fileopen.cpp	2026-12-03 16:33:29.000000000 +0000
++++ b/src/fileopen.cpp	2026-12-31 11:35:19.026338995 +0000
+@@ -23,6 +23,7 @@
+         return;
+     }
+ 
++    #if HAVE_KWAYLANDEXTRAS
+     auto wayland = KWaylandExtras::self();
+     connect(
+         wayland,
+@@ -37,6 +38,10 @@
+         },
+         Qt::SingleShotConnection);
+     wayland->exportWindow(window);
++    #else
++    Q_UNUSED(window)
++    openInternal(QString());
++    #endif
+ }
+ 
+ void FileOpen::gotResponse(uint response, const QVariantMap &results)
+diff '--color=auto' -uPNr -x .clang-format a/src/fileopen.h b/src/fileopen.h
+--- a/src/fileopen.h	2026-12-03 16:33:29.000000000 +0000
++++ b/src/fileopen.h	2026-12-31 11:35:19.026338995 +0000
+@@ -5,7 +5,10 @@
+ 
+ #include <QtQmlIntegration>
+ 
++#include <QWindow>
++#if HAVE_KWAYLANDEXTRAS
+ #include <KWaylandExtras>
++#endif
+ 
+ class QWindow;
+ 
+diff '--color=auto' -uPNr -x .clang-format a/src/mpris2/mediaplayer2player.cpp b/src/mpris2/mediaplayer2player.cpp
+--- a/src/mpris2/mediaplayer2player.cpp	2026-12-03 16:33:29.000000000 +0000
++++ b/src/mpris2/mediaplayer2player.cpp	2026-12-31 11:38:11.042999278 +0000
+@@ -107,6 +107,7 @@
+ 
+ void MediaPlayer2Player::SetPosition(const QDBusObjectPath &TrackId, qlonglong Position) const
+ {
++    Q_UNUSED(TrackId);
+     m_player->setPosition(toMilliseconds(Position));
+ }
+ 
+@@ -163,7 +164,7 @@
+ 
+ QUrl MediaPlayer2Player::artworkUrl(const QMediaMetaData &metaData)
+ {
+-    const QImage thumbnail = metaData.value(QMediaMetaData::ThumbnailImage).value<QImage>();
++    const QImage thumbnail = metaData.value(QMediaMetaData::CoverArtImage).value<QImage>();
+     if (m_artworkFile && !m_artworkFile->fileName().isEmpty() && m_artwork == thumbnail) {
+         return QUrl::fromLocalFile(m_artworkFile->fileName());
+     }
+@@ -204,7 +205,7 @@
+         metaData.insert(QStringLiteral("xesam:albumArtist"), QStringList{data.value(QMediaMetaData::AlbumArtist).toString()});
+     }
+ 
+-    if (keys.contains(QMediaMetaData::ThumbnailImage)) {
++    if (keys.contains(QMediaMetaData::CoverArtImage)) {
+         if (const QUrl url = artworkUrl(data); url.isValid()) {
+             metaData.insert(u"mpris:artUrl"_s, url.toString());
+         }
+diff '--color=auto' -uPNr -x .clang-format a/src/mpris2/mpris2.h b/src/mpris2/mpris2.h
+--- a/src/mpris2/mpris2.h	2026-12-03 16:33:29.000000000 +0000
++++ b/src/mpris2/mpris2.h	2026-12-31 11:39:27.886329759 +0000
+@@ -11,12 +11,14 @@
+ #include <QMediaPlayer>
+ #include <QObject>
+ #include <QQmlParserStatus>
++#include <QQmlParserStatus>
+ #include <QVariantMap>
+ #include <QtQmlIntegration>
+ 
+ class Mpris2 : public QObject, public QQmlParserStatus
+ {
+     Q_OBJECT
++    Q_INTERFACES(QQmlParserStatus)
+     QML_ELEMENT
+     QML_NAMED_ELEMENT(MPRIS2)
+ 
+diff '--color=auto' -uPNr -x .clang-format a/src/sandbox.h b/src/sandbox.h
+--- a/src/sandbox.h	2026-12-03 16:33:29.000000000 +0000
++++ b/src/sandbox.h	2026-12-31 11:33:56.393008730 +0000
+@@ -5,7 +5,9 @@
+ 
+ #include <QtQmlIntegration>
+ 
++#if HAVE_KWAYLANDEXTRAS
+ #include <KWaylandExtras>
++#endif
+ 
+ class Sandbox : public QObject
+ {

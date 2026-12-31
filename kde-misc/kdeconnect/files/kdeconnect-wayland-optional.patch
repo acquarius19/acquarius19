@@ -1,0 +1,218 @@
+diff '--color=auto' -uPNr -x .clang-format kdeconnect-kde-26.12.0/CMakeLists.txt kdeconnect-kde-26.12.0/CMakeLists.txt
+--- kdeconnect-kde-26.12.0/CMakeLists.txt	2026-12-04 03:58:35.000000000 +0000
++++ kdeconnect-kde-26.12.0/CMakeLists.txt	2026-12-30 10:11:15.573399706 +0000
+@@ -103,15 +103,31 @@
+     if (WITH_PULSEAUDIO)
+         find_package(KF6PulseAudioQt REQUIRED)
+     endif()
+-    find_package(QtWaylandScanner REQUIRED)
+-    find_package(Wayland 1.9 REQUIRED Client)
+-    find_package(Qt6 REQUIRED COMPONENTS WaylandClient)
+-    find_package(WaylandProtocols REQUIRED)
+-    pkg_check_modules(XkbCommon IMPORTED_TARGET xkbcommon)
+-    find_package(PkgConfig QUIET REQUIRED)
+-    pkg_check_modules(DBus REQUIRED IMPORTED_TARGET dbus-1)
+ endif()
+ 
++option(WITH_WAYLAND "Build with Wayland support" ON)
++
++set(HAVE_WAYLAND FALSE)
++if(WITH_WAYLAND)
++    find_package(QtWaylandScanner QUIET)
++    find_package(Wayland 1.9 QUIET COMPONENTS Client)
++    find_package(Qt6 QUIET COMPONENTS WaylandClient)
++    find_package(WaylandProtocols QUIET)
++
++    if(QtWaylandScanner_FOUND AND Wayland_FOUND AND Qt6WaylandClient_FOUND AND WaylandProtocols_FOUND)
++        set(HAVE_WAYLAND TRUE)
++    endif()
++endif()
++
++if(HAVE_WAYLAND)
++    add_compile_definitions(HAVE_WAYLAND=1)
++endif()
++
++add_feature_info(Wayland HAVE_WAYLAND "Wayland support for remote input")
++find_package(PkgConfig QUIET REQUIRED)
++pkg_check_modules(XkbCommon IMPORTED_TARGET xkbcommon)
++pkg_check_modules(DBus REQUIRED IMPORTED_TARGET dbus-1)
++
+ if (NOT WIN32)
+     find_package(KF6StatusNotifierItem ${KF_MIN_VERSION} REQUIRED)
+ endif()
+diff '--color=auto' -uPNr -x .clang-format kdeconnect-kde-26.12.0/declarativeplugin/CMakeLists.txt kdeconnect-kde-26.12.0/declarativeplugin/CMakeLists.txt
+--- kdeconnect-kde-26.12.0/declarativeplugin/CMakeLists.txt	2026-12-04 03:58:35.000000000 +0000
++++ kdeconnect-kde-26.12.0/declarativeplugin/CMakeLists.txt	2026-12-30 10:11:15.576733041 +0000
+@@ -15,21 +15,24 @@
+     VERSION 1.0)
+ 
+ if(UNIX AND NOT APPLE)
+-    if (Qt6_VERSION VERSION_GREATER_EQUAL "6.8.0")
+-        set(private_code_option  "PRIVATE_CODE")
+-    endif()
+-    qt6_generate_wayland_protocol_client_sources(kdeconnectdeclarativeplugin FILES
+-        ${WaylandProtocols_DATADIR}/unstable/pointer-constraints/pointer-constraints-unstable-v1.xml
+-        ${private_code_option}
+-    )
+-    qt6_generate_wayland_protocol_client_sources(kdeconnectdeclarativeplugin FILES
+-        ${WaylandProtocols_DATADIR}/unstable/relative-pointer/relative-pointer-unstable-v1.xml
+-        ${private_code_option}
+-    )
++    target_link_libraries(kdeconnectdeclarativeplugin PRIVATE Qt::GuiPrivate)
++    if(HAVE_WAYLAND)
++        if (Qt6_VERSION VERSION_GREATER_EQUAL "6.8.0")
++            set(private_code_option  "PRIVATE_CODE")
++        endif()
++        qt6_generate_wayland_protocol_client_sources(kdeconnectdeclarativeplugin FILES
++            ${WaylandProtocols_DATADIR}/unstable/pointer-constraints/pointer-constraints-unstable-v1.xml
++            ${private_code_option}
++        )
++        qt6_generate_wayland_protocol_client_sources(kdeconnectdeclarativeplugin FILES
++            ${WaylandProtocols_DATADIR}/unstable/relative-pointer/relative-pointer-unstable-v1.xml
++            ${private_code_option}
++        )
+ 
+-    target_sources(kdeconnectdeclarativeplugin PRIVATE ${wayland_SRCS})
+-    target_link_libraries(kdeconnectdeclarativeplugin PRIVATE Wayland::Client Qt::WaylandClient Qt::GuiPrivate)
+-    target_sources(kdeconnectdeclarativeplugin PUBLIC pointerlockerwayland.cpp)
++        target_sources(kdeconnectdeclarativeplugin PRIVATE ${wayland_SRCS})
++        target_link_libraries(kdeconnectdeclarativeplugin PRIVATE Wayland::Client Qt::WaylandClient)
++        target_sources(kdeconnectdeclarativeplugin PUBLIC pointerlockerwayland.cpp)
++    endif()
+ endif()
+ 
+ target_link_libraries(kdeconnectdeclarativeplugin PRIVATE Qt::Quick kdeconnectdbusinterfaces kdeconnectmodels kdeconnectcore)
+diff '--color=auto' -uPNr -x .clang-format kdeconnect-kde-26.12.0/declarativeplugin/kdeconnectdeclarativeplugin.h kdeconnect-kde-26.12.0/declarativeplugin/kdeconnectdeclarativeplugin.h
+--- kdeconnect-kde-26.12.0/declarativeplugin/kdeconnectdeclarativeplugin.h	2026-12-04 03:58:35.000000000 +0000
++++ kdeconnect-kde-26.12.0/declarativeplugin/kdeconnectdeclarativeplugin.h	2026-12-30 10:15:54.990072161 +0000
+@@ -28,8 +28,10 @@
+ #include "responsewaiter.h"
+ 
+ #if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
++#if defined(HAVE_WAYLAND)
+ #include "pointerlockerwayland.h"
+ #endif
++#endif
+ 
+ class KdeConnectPluginConfigForeign
+ {
+@@ -431,13 +433,19 @@
+ public:
+     static AbstractPointerLocker *create(QQmlEngine *, QJSEngine *)
+     {
+-        AbstractPointerLocker *ret;
++        AbstractPointerLocker *ret = nullptr;
+ #if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
+-        if (qGuiApp->platformName() == QLatin1String("wayland"))
++#if defined(HAVE_WAYLAND)
++        if (qGuiApp->platformName() == QLatin1String("wayland")) {
+             ret = new PointerLockerWayland;
+-        else
++        } else
+ #endif
++        {
+             ret = new PointerLockerQt;
++        }
++#else
++        ret = new PointerLockerQt;
++#endif
+         return ret;
+     }
+ 
+diff '--color=auto' -uPNr -x .clang-format kdeconnect-kde-26.12.0/kio/kiokdeconnect.cpp kdeconnect-kde-26.12.0/kio/kiokdeconnect.cpp
+--- kdeconnect-kde-26.12.0/kio/kiokdeconnect.cpp	2026-12-04 03:58:35.000000000 +0000
++++ kdeconnect-kde-26.12.0/kio/kiokdeconnect.cpp	2026-12-30 10:36:08.650097307 +0000
+@@ -219,7 +219,8 @@
+         const QString icon = QStringLiteral("kdeconnect");
+ 
+         KIO::UDSEntry entry;
+-        entry.reserve(6);
++        entry.reserveStrings(4);
++        entry.reserveNumbers(2);
+         entry.fastInsert(KIO::UDSEntry::UDS_NAME, name);
+         entry.fastInsert(KIO::UDSEntry::UDS_ICON_NAME, icon);
+         entry.fastInsert(KIO::UDSEntry::UDS_FILE_TYPE, QT_STAT_DIR);
+@@ -233,7 +234,8 @@
+ 
+     // We also need a non-null and writable UDSentry for "."
+     KIO::UDSEntry entry;
+-    entry.reserve(4);
++    entry.reserveStrings(1);
++    entry.reserveNumbers(3);
+     entry.fastInsert(KIO::UDSEntry::UDS_NAME, QStringLiteral("."));
+     entry.fastInsert(KIO::UDSEntry::UDS_FILE_TYPE, QT_STAT_DIR);
+     entry.fastInsert(KIO::UDSEntry::UDS_SIZE, 0);
+@@ -292,7 +294,8 @@
+         const QString icon = QStringLiteral("folder");
+ 
+         KIO::UDSEntry entry;
+-        entry.reserve(6);
++        entry.reserveStrings(2);
++        entry.reserveNumbers(2);
+         entry.fastInsert(KIO::UDSEntry::UDS_NAME, name);
+         entry.fastInsert(KIO::UDSEntry::UDS_ICON_NAME, icon);
+         entry.fastInsert(KIO::UDSEntry::UDS_FILE_TYPE, QT_STAT_DIR);
+@@ -304,7 +307,8 @@
+ 
+     // We also need a non-null and writable UDSentry for "."
+     KIO::UDSEntry entry;
+-    entry.reserve(4);
++    entry.reserveStrings(1);
++    entry.reserveNumbers(3);
+     entry.fastInsert(KIO::UDSEntry::UDS_NAME, QStringLiteral("."));
+     entry.fastInsert(KIO::UDSEntry::UDS_FILE_TYPE, QT_STAT_DIR);
+     entry.fastInsert(KIO::UDSEntry::UDS_SIZE, 0);
+diff '--color=auto' -uPNr -x .clang-format kdeconnect-kde-26.12.0/models/pluginmodel.cpp kdeconnect-kde-26.12.0/models/pluginmodel.cpp
+--- kdeconnect-kde-26.12.0/models/pluginmodel.cpp	2026-12-04 03:58:35.000000000 +0000
++++ kdeconnect-kde-26.12.0/models/pluginmodel.cpp	2026-12-30 10:31:06.153424375 +0000
+@@ -103,7 +103,7 @@
+         ret = true;
+     }
+ 
+-    m_config->sync();
++    m_config->syncNow();
+ 
+     if (ret) {
+         Q_EMIT dataChanged(index, index);
+diff '--color=auto' -uPNr -x .clang-format kdeconnect-kde-26.12.0/plugins/mousepad/CMakeLists.txt kdeconnect-kde-26.12.0/plugins/mousepad/CMakeLists.txt
+--- kdeconnect-kde-26.12.0/plugins/mousepad/CMakeLists.txt	2026-12-04 03:58:35.000000000 +0000
++++ kdeconnect-kde-26.12.0/plugins/mousepad/CMakeLists.txt	2026-12-30 10:11:15.573399706 +0000
+@@ -6,7 +6,12 @@
+     pkg_check_modules(PKG_libei REQUIRED IMPORTED_TARGET libei-1.0>=1.6)
+     target_sources(kdeconnect_mousepad PUBLIC waylandremoteinput.cpp ${SRCS})
+     target_sources(kdeconnect_mousepad PRIVATE ${wayland_SRCS})
+-    target_link_libraries(kdeconnect_mousepad Wayland::Client Qt::WaylandClient PkgConfig::XkbCommon PkgConfig::PKG_libei)
++    target_link_libraries(kdeconnect_mousepad PkgConfig::XkbCommon PkgConfig::PKG_libei)
++
++if(HAVE_WAYLAND)
++    target_link_libraries(kdeconnect_mousepad Wayland::Client Qt::WaylandClient)
++    target_compile_definitions(kdeconnect_mousepad PRIVATE HAVE_WAYLAND=1)
++endif()
+ 
+ 
+     if (WITH_X11)
+diff '--color=auto' -uPNr -x .clang-format kdeconnect-kde-26.12.0/plugins/mousepad/mousepadplugin.cpp kdeconnect-kde-26.12.0/plugins/mousepad/mousepadplugin.cpp
+--- kdeconnect-kde-26.12.0/plugins/mousepad/mousepadplugin.cpp	2026-12-04 03:58:35.000000000 +0000
++++ kdeconnect-kde-26.12.0/plugins/mousepad/mousepadplugin.cpp	2026-12-30 10:11:15.576733041 +0000
+@@ -16,7 +16,9 @@
+ #elif defined(Q_OS_MACOS)
+ #include "macosremoteinput.h"
+ #else
++#if defined(HAVE_WAYLAND)
+ #include "waylandremoteinput.h"
++#endif
+ #if WITH_X11
+ #include "x11remoteinput.h"
+ #endif
+@@ -33,9 +35,11 @@
+ #elif defined(Q_OS_MACOS)
+     m_impl = new MacOSRemoteInput(this);
+ #else
++#if defined(HAVE_WAYLAND)
+     if (QGuiApplication::platformName().startsWith(QLatin1String("wayland"), Qt::CaseInsensitive)) {
+         m_impl = new WaylandRemoteInput(this);
+     }
++#endif
+ #if WITH_X11
+     if (QGuiApplication::platformName() == QLatin1String("xcb")) {
+         m_impl = new X11RemoteInput(this);

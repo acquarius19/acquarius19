@@ -14,7 +14,7 @@ DESCRIPTION="KDE Plasma desktop"
 LICENSE="GPL-2" # TODO: CHECK
 SLOT="6"
 KEYWORDS="~amd64 ~arm64 ~ppc64 ~x86"
-IUSE="ibus input_devices_wacom scim screencast sdl +semantic-desktop webengine"
+IUSE="ibus input_devices_wacom scim screencast sdl +semantic-desktop webengine X wayland"
 
 RESTRICT="test" # missing selenium-webdriver-at-spi
 
@@ -22,13 +22,13 @@ RESTRICT="test" # missing selenium-webdriver-at-spi
 # kde-frameworks/kwindowsystem[X]: Uses KX11Extras
 COMMON_DEPEND="
 	>=dev-qt/qt5compat-${QTMIN}:6[qml]
-	>=dev-qt/qtbase-${QTMIN}:6=[concurrent,dbus,gui,network,sql,wayland,widgets,xml,X]
+	>=dev-qt/qtbase-${QTMIN}:6=[concurrent,dbus,gui,network,sql,wayland?,widgets,xml,X]
 	>=dev-qt/qtdeclarative-${QTMIN}:6
 	>=dev-qt/qtshadertools-${QTMIN}:6
 	>=dev-qt/qtsvg-${QTMIN}:6
 	>=kde-frameworks/attica-${KFMIN}:6
 	>=kde-frameworks/karchive-${KFMIN}:6
-	>=kde-frameworks/kauth-${KFMIN}:6
+	>=kde-frameworks/kauth-${KFMIN}:6[wayland?]
 	>=kde-frameworks/kbookmarks-${KFMIN}:6
 	>=kde-frameworks/kcmutils-${KFMIN}:6
 	>=kde-frameworks/kcodecs-${KFMIN}:6
@@ -52,20 +52,21 @@ COMMON_DEPEND="
 	>=kde-frameworks/knotifyconfig-${KFMIN}:6
 	>=kde-frameworks/kpackage-${KFMIN}:6
 	>=kde-frameworks/kparts-${KFMIN}:6
-	>=kde-frameworks/krunner-${KFMIN}:6
+	>=kde-frameworks/krunner-${KFMIN}:6[wayland?]
 	>=kde-frameworks/kservice-${KFMIN}:6
 	>=kde-frameworks/ksvg-${KFMIN}:6
 	>=kde-frameworks/kwidgetsaddons-${KFMIN}:6
-	>=kde-frameworks/kwindowsystem-${KFMIN}:6[X(-)]
+	>=kde-frameworks/kwindowsystem-${KFMIN}:6[X?,wayland?]
 	>=kde-frameworks/kxmlgui-${KFMIN}:6
 	>=kde-frameworks/solid-${KFMIN}:6
 	>=kde-frameworks/sonnet-${KFMIN}:6
-	>=kde-plasma/kwin-${KDE_CATV}:6
+	wayland? ( >=kde-plasma/kwin-${KDE_CATV}:6 )
+	X? ( >=kde-plasma/kwin-x11-${KDE_CATV}:6 )
 	>=kde-plasma/libksysguard-${KDE_CATV}:6
-	>=kde-plasma/libplasma-${KDE_CATV}:6=
+	>=kde-plasma/libplasma-${KDE_CATV}:6=[wayland?]
 	>=kde-plasma/plasma-activities-${KDE_CATV}:6=
 	>=kde-plasma/plasma-activities-stats-${KDE_CATV}:6
-	>=kde-plasma/plasma-workspace-${KDE_CATV}:6[screencast?]
+	>=kde-plasma/plasma-workspace-${KDE_CATV}:6[screencast?,wayland?]
 	>=kde-plasma/plasma5support-${KDE_CATV}:6
 	virtual/libudev:=
 	x11-libs/libX11
@@ -79,7 +80,7 @@ COMMON_DEPEND="
 	)
 	input_devices_wacom? (
 		dev-libs/libwacom:=
-		dev-libs/wayland
+		wayland? ( dev-libs/wayland )
 		media-libs/libcanberra
 	)
 	scim? ( app-i18n/scim )
@@ -102,7 +103,8 @@ DEPEND="${COMMON_DEPEND}
 RDEPEND="${COMMON_DEPEND}
 	dev-libs/kirigami-addons:6
 	>=kde-frameworks/kirigami-${KFMIN}:6
-	>=kde-plasma/kwin-${KDE_CATV}:6[X(-)]
+	wayland? ( >=kde-plasma/kwin-${KDE_CATV}:6 )
+	X? ( >=kde-plasma/kwin-x11-${KDE_CATV}:6 )
 	>=kde-plasma/plasma-mimeapps-list-3
 	media-fonts/noto-emoji
 	sys-apps/util-linux
@@ -115,7 +117,7 @@ BDEPEND="
 	dev-util/intltool
 	>=kde-frameworks/kcmutils-${KFMIN}:6
 	virtual/pkgconfig
-	input_devices_wacom? ( dev-util/wayland-scanner )
+	wayland? ( input_devices_wacom? ( dev-util/wayland-scanner ) )
 "
 
 src_prepare() {
@@ -132,11 +134,14 @@ src_prepare() {
 	fi
 }
 
+PATCHES=( "${FILESDIR}/plasma-desktop-wayland-optional.patch" )
+
 src_configure() {
 	local mycmakeargs=(
 		-DCMAKE_DISABLE_FIND_PACKAGE_PackageKitQt6=ON # not packaged
 		$(cmake_use_find_package ibus GLIB2)
 		-DBUILD_KCM_TABLET=$(usex input_devices_wacom)
+		-DWITH_WAYLAND=$(usex wayland ON OFF)
 		$(cmake_use_find_package sdl SDL2)
 		$(cmake_use_find_package semantic-desktop KF6Baloo)
 		$(cmake_use_find_package webengine AccountsQt6)

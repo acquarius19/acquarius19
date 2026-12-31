@@ -1,0 +1,1545 @@
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/CMakeLists.txt plasma-desktop-6.8.4/CMakeLists.txt
+--- plasma-desktop-6.8.4/CMakeLists.txt	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/CMakeLists.txt	2026-12-27 17:13:59.080301104 +0000
+@@ -38,6 +38,7 @@
+ 
+ option(BUILD_DOC "Whether to build the documentation" ON)
+ option(BUILD_KCM_TABLET "Build the Tablet KCM" ON)
++option(WITH_WAYLAND "Enable Wayland client support" ON)
+ 
+ find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS
+     Quick
+@@ -53,8 +54,14 @@
+ 
+ find_package(Qt6GuiPrivate ${QT_MIN_VERSION} REQUIRED NO_MODULE)
+ 
++set(HAVE_QT_WAYLAND_CLIENT FALSE)
+ if(BUILD_KCM_TABLET)
+-    find_package(Qt6WaylandClient ${QT_MIN_VERSION} CONFIG REQUIRED)
++    if(WITH_WAYLAND)
++        find_package(Qt6WaylandClient ${QT_MIN_VERSION} CONFIG)
++        if(Qt6WaylandClient_FOUND)
++            set(HAVE_QT_WAYLAND_CLIENT TRUE)
++        endif()
++    endif()
+ endif()
+ 
+ find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
+@@ -80,8 +87,7 @@
+     Package
+     IconThemes
+     XmlGui
+-    Svg
+-)
++    Svg)
+ 
+ find_package(Plasma5Support ${PROJECT_DEP_VERSION} REQUIRED)
+ find_package(Plasma ${PROJECT_DEP_VERSION} REQUIRED)
+@@ -156,17 +162,19 @@
+         TYPE REQUIRED
+         PURPOSE "Required for building Tablet input KCM"
+     )
+-    find_package(WaylandProtocols 1.44)
+-    set_package_properties(WaylandProtocols PROPERTIES
+-        TYPE REQUIRED
+-        PURPOSE "Collection of Wayland protocols that add functionality not available in the Wayland core protocol"
+-        URL "https://gitlab.freedesktop.org/wayland/wayland-protocols/"
+-    )
+-    find_package(Wayland 1.2)
+-    set_package_properties(Wayland PROPERTIES
+-        TYPE REQUIRED
+-        PURPOSE "Required for building Tablet input KCM"
+-    )
++    if(BUILD_KCM_TABLET AND WITH_WAYLAND)
++            find_package(WaylandProtocols 1.44)
++            set_package_properties(WaylandProtocols PROPERTIES
++                TYPE REQUIRED
++                PURPOSE "Collection of Wayland protocols that add functionality not available in the Wayland core protocol"
++                URL "https://gitlab.freedesktop.org/wayland/wayland-protocols/"
++            )
++            find_package(Wayland 1.2)
++            set_package_properties(Wayland PROPERTIES
++                TYPE REQUIRED
++                PURPOSE "Required for building Tablet input KCM"
++            )
++    endif()
+     pkg_check_modules(LIBWACOM libwacom REQUIRED IMPORTED_TARGET)
+ endif()
+ 
+@@ -180,7 +188,13 @@
+ find_package(LibKWorkspace ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
+ find_package(LibNotificationManager ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
+ find_package(LibTaskManager ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
+-find_package(KWinDBusInterface CONFIG REQUIRED)
++find_package(KWinDBusInterface CONFIG QUIET)
++if(NOT KWinDBusInterface_FOUND)
++    find_package(KWinX11DBusInterface CONFIG REQUIRED)
++    if(TARGET KWinX11DBusInterface AND NOT TARGET KWinDBusInterface)
++        add_library(KWinDBusInterface ALIAS KWinX11DBusInterface)
++    endif()
++endif()
+ find_package(ScreenSaverDBusInterface CONFIG REQUIRED)
+ find_package(KRunnerAppDBusInterface CONFIG REQUIRED)
+ find_package(KF6ItemModels CONFIG REQUIRED)
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/applets/pager/pagermodel.cpp plasma-desktop-6.8.4/applets/pager/pagermodel.cpp
+--- plasma-desktop-6.8.4/applets/pager/pagermodel.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/applets/pager/pagermodel.cpp	2026-12-27 15:51:34.290255144 +0000
+@@ -455,12 +455,12 @@
+ }
+ 
+ void PagerModel::moveWindow(const QModelIndex &index,
+-                            double x,
+-                            double y,
++                            double /*x*/,
++                            double /*y*/,
+                             const QVariant &targetItemId,
+                             const QVariant &sourceItemId,
+-                            qreal widthScaleFactor,
+-                            qreal heightScaleFactor)
++                            qreal /*widthScaleFactor*/,
++                            qreal /*heightScaleFactor*/)
+ {
+     const auto taskModelIndex = static_cast<const WindowModel *>(index.model())->mapToSource(index);
+     const bool isOnAllDesktops = index.data(TaskManager::AbstractTasksModel::IsOnAllVirtualDesktops).toBool();
+@@ -531,12 +531,16 @@
+         }
+         return indices;
+     };
++    Q_UNUSED(findWindows);
++    Q_UNUSED(findWindows);
+ 
+     bool ok = false;
+     QList<QModelIndex> indices;
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     if (KWindowSystem::isPlatformWayland()) {
+         indices = findWindows(TaskManager::WaylandTasksModel::winIdsFromMimeData(mimeData, &ok));
+     }
++#endif
+     if (!ok) {
+         return;
+     }
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/attica-kde/kdeplugin/kdeplatformdependent.cpp plasma-desktop-6.8.4/attica-kde/kdeplugin/kdeplatformdependent.cpp
+--- plasma-desktop-6.8.4/attica-kde/kdeplugin/kdeplatformdependent.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/attica-kde/kdeplugin/kdeplatformdependent.cpp	2026-12-27 15:19:58.616904192 +0000
+@@ -174,7 +174,7 @@
+     if (!pathStrings.contains(urlString)) {
+         pathStrings.append(urlString);
+         group.writeEntry("providerFiles", pathStrings);
+-        group.sync();
++        group.syncNow();
+         qCDebug(ATTICA_PLUGIN_LOG) << "wrote providers: " << pathStrings;
+     }
+ }
+@@ -199,7 +199,7 @@
+         }
+     }
+     group.writeEntry("disabledProviders", pathStrings);
+-    group.sync();
++    group.syncNow();
+ }
+ 
+ bool KdePlatformDependent::isEnabled(const QUrl &baseUrl) const
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/config-workspace.h.cmake plasma-desktop-6.8.4/config-workspace.h.cmake
+--- plasma-desktop-6.8.4/config-workspace.h.cmake	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/config-workspace.h.cmake	2026-12-26 15:38:55.692799332 +0000
+@@ -10,3 +10,5 @@
+ #cmakedefine01 HAVE_PACKAGEKIT
+ 
+ #define WORKSPACE_VERSION_STRING "${PROJECT_VERSION}"
++
++#cmakedefine01 HAVE_QT_WAYLAND_CLIENT
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/containments/desktop/plugins/folder/autotests/foldermodeltest.cpp plasma-desktop-6.8.4/containments/desktop/plugins/folder/autotests/foldermodeltest.cpp
+--- plasma-desktop-6.8.4/containments/desktop/plugins/folder/autotests/foldermodeltest.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/containments/desktop/plugins/folder/autotests/foldermodeltest.cpp	2026-12-27 15:45:09.043584897 +0000
+@@ -36,7 +36,7 @@
+             f.setFileName(QStringLiteral("%1/.file%2.txt").arg(dir.path(), QString::number(i - 9)));
+         }
+ 
+-        f.open(QFile::WriteOnly);
++        Q_ASSERT(f.open(QFile::WriteOnly));
+         f.close();
+     }
+ }
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/containments/desktop/plugins/folder/autotests/positionertest.cpp plasma-desktop-6.8.4/containments/desktop/plugins/folder/autotests/positionertest.cpp
+--- plasma-desktop-6.8.4/containments/desktop/plugins/folder/autotests/positionertest.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/containments/desktop/plugins/folder/autotests/positionertest.cpp	2026-12-27 15:45:09.046918230 +0000
+@@ -35,7 +35,7 @@
+     QFile f;
+     for (int i = 1; i < 10; i++) {
+         f.setFileName(QStringLiteral("%1/file%2.txt").arg(dir.path(), QString::number(i)));
+-        f.open(QFile::WriteOnly);
++        Q_ASSERT(f.open(QFile::WriteOnly));
+         f.close();
+     }
+ }
+@@ -386,7 +386,7 @@
+     dir.cd(desktop);
+     QFile f;
+     f.setFileName(QStringLiteral("%1/NEWFILE.txt").arg(dir.path()));
+-    f.open(QFile::WriteOnly);
++    Q_ASSERT(f.open(QFile::WriteOnly));
+     f.close();
+ 
+     QVERIFY(itemInsertedSpy.wait());
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/containments/desktop/plugins/folder/foldermodel.cpp plasma-desktop-6.8.4/containments/desktop/plugins/folder/foldermodel.cpp
+--- plasma-desktop-6.8.4/containments/desktop/plugins/folder/foldermodel.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/containments/desktop/plugins/folder/foldermodel.cpp	2026-12-27 16:02:14.340261092 +0000
+@@ -379,7 +379,9 @@
+         return;
+     }
+ 
++    beginFilterChange();
+     invalidateFilter();
++    endFilterChange();
+ }
+ 
+ void FolderModel::newFileMenuItemCreationStarted(const QUrl &url)
+@@ -2429,5 +2431,3 @@
+     KConfigGroup cg(KSharedConfig::openConfig(), QStringLiteral("KDE"));
+     return cg.readEntry("ShowDeleteCommand", false);
+ }
+-
+-#include "foldermodel.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/containments/desktop/plugins/folder/placesmodel.cpp plasma-desktop-6.8.4/containments/desktop/plugins/folder/placesmodel.cpp
+--- plasma-desktop-6.8.4/containments/desktop/plugins/folder/placesmodel.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/containments/desktop/plugins/folder/placesmodel.cpp	2026-12-27 15:21:31.616905056 +0000
+@@ -51,7 +51,9 @@
+     if (m_showDesktopEntry != showDesktopEntry) {
+         m_showDesktopEntry = showDesktopEntry;
+ 
++        beginFilterChange();
+         invalidateFilter();
++        endFilterChange();
+ 
+         Q_EMIT showDesktopEntryChanged();
+     }
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/containments/desktop/plugins/folder/screenmapper.cpp plasma-desktop-6.8.4/containments/desktop/plugins/folder/screenmapper.cpp
+--- plasma-desktop-6.8.4/containments/desktop/plugins/folder/screenmapper.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/containments/desktop/plugins/folder/screenmapper.cpp	2026-12-27 15:18:27.503570011 +0000
+@@ -59,7 +59,7 @@
+         auto config = m_corona->config();
+         KConfigGroup group(config, QStringLiteral("ScreenMapping"));
+         group.writeEntry(QStringLiteral("screenMapping"), screenMapping());
+-        config->sync();
++        config->syncNow();
+     });
+ 
+     // used to compress screenMappingChanged signals when addMapping is called multiple times,
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/containments/desktop/plugins/folder/shortcut.cpp plasma-desktop-6.8.4/containments/desktop/plugins/folder/shortcut.cpp
+--- plasma-desktop-6.8.4/containments/desktop/plugins/folder/shortcut.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/containments/desktop/plugins/folder/shortcut.cpp	2026-12-27 15:45:09.043584897 +0000
+@@ -27,7 +27,7 @@
+ {
+     if (e->type() == QEvent::KeyPress) {
+         QKeyEvent *keyEvent = static_cast<QKeyEvent *>(e);
+-        const int keyInt = keyEvent->modifiers() & ~Qt::KeypadModifier | keyEvent->key();
++        const int keyInt = (keyEvent->modifiers() & ~Qt::KeypadModifier) | keyEvent->key();
+         if (KStandardShortcut::deleteFile().contains(QKeySequence(keyInt))) {
+             Q_EMIT deleteFile();
+             return true;
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/emojier/app/CMakeLists.txt plasma-desktop-6.8.4/emojier/app/CMakeLists.txt
+--- plasma-desktop-6.8.4/emojier/app/CMakeLists.txt	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/emojier/app/CMakeLists.txt	2026-12-27 18:02:31.006994837 +0000
+@@ -1,5 +1,5 @@
+ add_executable(plasma-emojier emojier.cpp)
+-
++target_compile_definitions(plasma-emojier PRIVATE TRANSLATION_DOMAIN="org.kde.plasma.emojier")
+ ecm_add_qml_module(plasma-emojier URI org.kde.plasma.emoji.app)
+ 
+ ecm_target_qml_sources(plasma-emojier SOURCES
+@@ -12,3 +12,5 @@
+ install(TARGETS plasma-emojier ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+ install(PROGRAMS org.kde.plasma.emojier.desktop DESTINATION ${KDE_INSTALL_DATADIR}/kglobalaccel)
+ install(PROGRAMS org.kde.plasma.emojier.desktop DESTINATION ${KDE_INSTALL_APPDIR} )
++target_include_directories(plasma-emojier PRIVATE /usr/include/KF6/KI18nQml)
++target_link_libraries(plasma-emojier PRIVATE /usr/lib64/libKF6I18nQml.so)
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/emojier/app/emojier.cpp plasma-desktop-6.8.4/emojier/app/emojier.cpp
+--- plasma-desktop-6.8.4/emojier/app/emojier.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/emojier/app/emojier.cpp	2026-12-27 18:48:53.013687358 +0000
+@@ -8,6 +8,61 @@
+ #include <KCrash>
+ #include <KDBusService>
+ #include <KLocalizedString>
++#pragma push_macro("i18n")
++#pragma push_macro("i18nc")
++#pragma push_macro("i18np")
++#pragma push_macro("i18ncp")
++#pragma push_macro("ki18n")
++#pragma push_macro("ki18nc")
++#pragma push_macro("ki18np")
++#pragma push_macro("ki18ncp")
++#pragma push_macro("xi18n")
++#pragma push_macro("xi18nc")
++#pragma push_macro("xi18np")
++#pragma push_macro("xi18ncp")
++#pragma push_macro("kxi18n")
++#pragma push_macro("kxi18nc")
++#pragma push_macro("kxi18np")
++#pragma push_macro("kxi18ncp")
++#pragma push_macro("tr2i18n")
++#pragma push_macro("tr2xi18n")
++#undef i18n
++#undef i18nc
++#undef i18np
++#undef i18ncp
++#undef ki18n
++#undef ki18nc
++#undef ki18np
++#undef ki18ncp
++#undef xi18n
++#undef xi18nc
++#undef xi18np
++#undef xi18ncp
++#undef kxi18n
++#undef kxi18nc
++#undef kxi18np
++#undef kxi18ncp
++#undef tr2i18n
++#undef tr2xi18n
++#include <KLocalizedQmlContext>
++#pragma pop_macro("tr2xi18n")
++#pragma pop_macro("tr2i18n")
++#pragma pop_macro("kxi18ncp")
++#pragma pop_macro("kxi18np")
++#pragma pop_macro("kxi18nc")
++#pragma pop_macro("kxi18n")
++#pragma pop_macro("xi18ncp")
++#pragma pop_macro("xi18np")
++#pragma pop_macro("xi18nc")
++#pragma pop_macro("xi18n")
++#pragma pop_macro("ki18ncp")
++#pragma pop_macro("ki18np")
++#pragma pop_macro("ki18nc")
++#pragma pop_macro("ki18n")
++#pragma pop_macro("i18ncp")
++#pragma pop_macro("i18np")
++#pragma pop_macro("i18nc")
++#pragma pop_macro("i18n")
+ #include <KSharedConfig>
+ #include <KWindowConfig>
+ #include <KWindowSystem>
+@@ -78,7 +133,7 @@
+ 
+     QQmlApplicationEngine engine;
+ 
+-    engine.rootContext()->setContextObject(new KLocalizedContext(&engine));
++    engine.rootContext()->setContextObject(new KLocalizedQmlContext(&engine));
+     engine.loadFromModule("org.kde.plasma.emoji.app", "Emojier");
+ 
+     QObject::connect(service, &KDBusService::activateRequested, &engine, [&engine](const QStringList & /*arguments*/, const QString & /*workingDirectory*/) {
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/emojier/emojierplugin.cpp plasma-desktop-6.8.4/emojier/emojierplugin.cpp
+--- plasma-desktop-6.8.4/emojier/emojierplugin.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/emojier/emojierplugin.cpp	2026-12-27 16:02:14.350261094 +0000
+@@ -348,7 +348,4 @@
+     clipboard->setText(text, QClipboard::Clipboard);
+     clipboard->setText(text, QClipboard::Selection);
+ }
+-
+-#include "emojierplugin.moc"
+-
+ #include "moc_emojierplugin.cpp"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/imports/activitymanager/switcherbackend.cpp plasma-desktop-6.8.4/imports/activitymanager/switcherbackend.cpp
+--- plasma-desktop-6.8.4/imports/activitymanager/switcherbackend.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/imports/activitymanager/switcherbackend.cpp	2026-12-27 15:45:09.040251563 +0000
+@@ -311,7 +311,7 @@
+         times.writeEntry(m_previousActivity, now);
+     }
+ 
+-    times.sync();
++    times.syncNow();
+ 
+     m_previousActivity = id;
+ }
+@@ -371,7 +371,7 @@
+     drop(mimeData, 0, activityId);
+ }
+ 
+-void SwitcherBackend::drop(QMimeData *mimeData, int modifiers, const QVariant &activityId)
++void SwitcherBackend::drop(QMimeData * /*mimeData*/, int /*modifiers*/, const QVariant & /*activityId*/)
+ {
+     setDropMode(false);
+ }
+@@ -390,11 +390,13 @@
+     }
+ }
+ 
+-bool SwitcherBackend::dragContainsWindows(QMimeData *mimeData) const
++bool SwitcherBackend::dragContainsWindows(QMimeData * /*mimeData*/) const
+ {
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+     if (KWindowSystem::isPlatformWayland()) {
+         return TaskManager::WaylandTasksModel::winIdsFromMimeData(mimeData).count();
+     }
++#endif
+     return false;
+ }
+ 
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/CMakeLists.txt plasma-desktop-6.8.4/kcms/CMakeLists.txt
+--- plasma-desktop-6.8.4/kcms/CMakeLists.txt	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/CMakeLists.txt	2026-12-27 17:13:59.080301104 +0000
+@@ -33,6 +33,6 @@
+ 
+ add_subdirectory(touchpad)
+ 
+-if(BUILD_KCM_TABLET)
++if(BUILD_KCM_TABLET AND WITH_WAYLAND)
+     add_subdirectory(tablet)
+ endif()
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/access/kcmaccess.cpp plasma-desktop-6.8.4/kcms/access/kcmaccess.cpp
+--- plasma-desktop-6.8.4/kcms/access/kcmaccess.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/access/kcmaccess.cpp	2026-12-27 16:36:34.216946905 +0000
+@@ -589,6 +589,5 @@
+     Q_EMIT screenReaderIsDefaultsChanged();
+     Q_EMIT settingsChanged();
+ }
+-
+-#include "kcmaccess.moc"
+ #include "moc_kcmaccess.cpp"
++#include "kcmaccess.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/activities/kcm_activities.cpp plasma-desktop-6.8.4/kcms/activities/kcm_activities.cpp
+--- plasma-desktop-6.8.4/kcms/activities/kcm_activities.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/activities/kcm_activities.cpp	2026-12-27 16:17:47.156936431 +0000
+@@ -96,7 +96,5 @@
+         configureActivity(argument);
+     }
+ }
+-
+-#include "kcm_activities.moc"
+-
+ #include "moc_kcm_activities.cpp"
++#include "kcm_activities.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/baloo/baloodata.cpp plasma-desktop-6.8.4/kcms/baloo/baloodata.cpp
+--- plasma-desktop-6.8.4/kcms/baloo/baloodata.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/baloo/baloodata.cpp	2026-12-27 16:02:14.356927760 +0000
+@@ -24,7 +24,4 @@
+ {
+     return m_settings;
+ }
+-
+-#include "baloodata.moc"
+-
+ #include "moc_baloodata.cpp"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/baloo/kcm.cpp plasma-desktop-6.8.4/kcms/baloo/kcm.cpp
+--- plasma-desktop-6.8.4/kcms/baloo/kcm.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/baloo/kcm.cpp	2026-12-27 16:17:47.156936431 +0000
+@@ -120,6 +120,5 @@
+ {
+     return KFormat().formatByteSize(rawIndexFileSize());
+ }
+-
+-#include "kcm.moc"
+ #include "moc_kcm.cpp"
++#include "kcm.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/dateandtime/CMakeLists.txt plasma-desktop-6.8.4/kcms/dateandtime/CMakeLists.txt
+--- plasma-desktop-6.8.4/kcms/dateandtime/CMakeLists.txt	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/dateandtime/CMakeLists.txt	2026-12-27 18:02:31.013661503 +0000
+@@ -1,5 +1,4 @@
+ # KI18N Translation Domain for this library
+-add_definitions(-DTRANSLATION_DOMAIN=\"kcmkclock\")
+ ########### next target ###############
+ 
+ set(kcm_clock_PART_SRCS dtime.cpp main.cpp)
+@@ -9,6 +8,7 @@
+ qt_add_dbus_interface(kcm_clock_PART_SRCS ${CMAKE_CURRENT_SOURCE_DIR}/timedated1.xml timedated_interface)
+ 
+ add_library(kcm_clock MODULE ${kcm_clock_PART_SRCS})
++target_compile_definitions(kcm_clock PRIVATE TRANSLATION_DOMAIN="kcmkclock")
+ kcmutils_generate_desktop_file(kcm_clock)
+ 
+ add_subdirectory( ui )
+@@ -27,5 +27,8 @@
+     KF6::Svg
+     KF6::AuthCore
+     PolkitQt6-1::Core
++
++    /usr/lib64/libKF6I18nQml.so
+ )
+ install(TARGETS kcm_clock  DESTINATION ${KDE_INSTALL_PLUGINDIR}/plasma/kcms/systemsettings_qwidgets )
++target_include_directories(kcm_clock PRIVATE /usr/include/KF6/KI18nQml)
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/dateandtime/dateandtime.ui plasma-desktop-6.8.4/kcms/dateandtime/dateandtime.ui
+--- plasma-desktop-6.8.4/kcms/dateandtime/dateandtime.ui	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/dateandtime/dateandtime.ui	2026-12-27 16:02:14.356927760 +0000
+@@ -105,19 +105,7 @@
+            </property>
+           </widget>
+          </item>
+-         <item>
+-          <spacer name="horizontalSpacer">
+-           <property name="orientation">
+-            <enum>Qt::Orientation::Horizontal</enum>
+-           </property>
+-           <property name="sizeHint" stdset="0">
+-            <size>
+-             <width>0</width>
+-             <height>0</height>
+-            </size>
+-           </property>
+-          </spacer>
+-         </item>
++         
+         </layout>
+        </item>
+        <item>
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/dateandtime/dtime.cpp plasma-desktop-6.8.4/kcms/dateandtime/dtime.cpp
+--- plasma-desktop-6.8.4/kcms/dateandtime/dtime.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/dateandtime/dtime.cpp	2026-12-27 18:47:00.117019641 +0000
+@@ -22,6 +22,55 @@
+ #include <QTimeEdit>
+ 
+ #include <KConfig>
++#pragma push_macro("i18n")
++#pragma push_macro("i18nc")
++#pragma push_macro("i18np")
++#pragma push_macro("i18ncp")
++#pragma push_macro("ki18n")
++#pragma push_macro("ki18nc")
++#pragma push_macro("ki18np")
++#pragma push_macro("ki18ncp")
++#pragma push_macro("xi18n")
++#pragma push_macro("xi18nc")
++#pragma push_macro("xi18np")
++#pragma push_macro("xi18ncp")
++#pragma push_macro("kxi18n")
++#pragma push_macro("kxi18nc")
++#pragma push_macro("kxi18np")
++#pragma push_macro("kxi18ncp")
++#undef i18n
++#undef i18nc
++#undef i18np
++#undef i18ncp
++#undef ki18n
++#undef ki18nc
++#undef ki18np
++#undef ki18ncp
++#undef xi18n
++#undef xi18nc
++#undef xi18np
++#undef xi18ncp
++#undef kxi18n
++#undef kxi18nc
++#undef kxi18np
++#undef kxi18ncp
++#include <KLocalizedQmlContext>
++#pragma pop_macro("kxi18ncp")
++#pragma pop_macro("kxi18np")
++#pragma pop_macro("kxi18nc")
++#pragma pop_macro("kxi18n")
++#pragma pop_macro("xi18ncp")
++#pragma pop_macro("xi18np")
++#pragma pop_macro("xi18nc")
++#pragma pop_macro("xi18n")
++#pragma pop_macro("ki18ncp")
++#pragma pop_macro("ki18np")
++#pragma pop_macro("ki18nc")
++#pragma pop_macro("ki18n")
++#pragma pop_macro("i18ncp")
++#pragma pop_macro("i18np")
++#pragma pop_macro("i18nc")
++#pragma pop_macro("i18n")
+ #include <KConfigGroup>
+ #include <KMessageBox>
+ #include <KProcess>
+@@ -34,7 +83,6 @@
+ #include <QVBoxLayout>
+ 
+ #include <KLocalizedString>
+-#include <KLocalizedContext>
+ #include <KSvg/Svg>
+ 
+ #include "timedated_interface.h"
+@@ -83,7 +131,7 @@
+     tabWidget->tabBar()->setExpanding(true);
+ 
+     auto engine = timezoneViewer->engine();
+-    engine->rootContext()->setContextObject(new KLocalizedContext(engine));
++    engine->rootContext()->setContextObject(new KLocalizedQmlContext(engine));
+ 
+     timezoneViewer->rootContext()->setContextProperty("DTime", this);
+     timezoneViewer->setSource(QUrl("qrc:/kcm/kcm_clock/main.qml"));
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/dateandtime/main.cpp plasma-desktop-6.8.4/kcms/dateandtime/main.cpp
+--- plasma-desktop-6.8.4/kcms/dateandtime/main.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/dateandtime/main.cpp	2026-12-27 16:11:37.846932997 +0000
+@@ -128,7 +128,6 @@
+ 
+     widget()->setDisabled(false);
+ }
++#include "moc_main.cpp"
+ 
+ #include "main.moc"
+-
+-#include "moc_main.cpp"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/desktoppaths/globalpaths.cpp plasma-desktop-6.8.4/kcms/desktoppaths/globalpaths.cpp
+--- plasma-desktop-6.8.4/kcms/desktoppaths/globalpaths.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/desktoppaths/globalpaths.cpp	2026-12-27 16:17:47.156936431 +0000
+@@ -38,7 +38,5 @@
+ {
+     return m_data->isDefaults();
+ }
+-
+-#include "globalpaths.moc"
+-
+ #include "moc_globalpaths.cpp"
++#include "globalpaths.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/gamecontroller/kcm.cpp plasma-desktop-6.8.4/kcms/gamecontroller/kcm.cpp
+--- plasma-desktop-6.8.4/kcms/gamecontroller/kcm.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/gamecontroller/kcm.cpp	2026-12-27 16:20:27.373604586 +0000
+@@ -77,7 +77,6 @@
+     QDBusConnection::sessionBus().asyncCall(message);
+     Q_EMIT pluginEnabledChanged();
+ }
++#include "moc_kcm.cpp"
+ 
+ #include "kcm.moc"
+-
+-#include "moc_kcm.cpp"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/kded/filterproxymodel.cpp plasma-desktop-6.8.4/kcms/kded/filterproxymodel.cpp
+--- plasma-desktop-6.8.4/kcms/kded/filterproxymodel.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/kded/filterproxymodel.cpp	2026-12-27 16:02:14.363594424 +0000
+@@ -24,7 +24,12 @@
+ {
+     if (m_query != query) {
+         m_query = query;
++        #if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
++        beginFilterChange();
++        endFilterChange(QSortFilterProxyModel::Direction::Rows);
++        #else
+         invalidateFilter();
++        #endif
+         Q_EMIT queryChanged();
+     }
+ }
+@@ -38,7 +43,12 @@
+ {
+     if (m_statusFilter != statusFilter) {
+         m_statusFilter = statusFilter;
++        #if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
++        beginFilterChange();
++        endFilterChange(QSortFilterProxyModel::Direction::Rows);
++        #else
+         invalidateFilter();
++        #endif
+         Q_EMIT statusFilterChanged();
+     }
+ }
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/kded/kcmkded.cpp plasma-desktop-6.8.4/kcms/kded/kcmkded.cpp
+--- plasma-desktop-6.8.4/kcms/kded/kcmkded.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/kded/kcmkded.cpp	2026-12-27 16:17:47.156936431 +0000
+@@ -207,7 +207,7 @@
+         cg.writeEntry("autoload", autoloadEnabled);
+     }
+ 
+-    kdedrc.sync();
++    kdedrc.syncNow();
+     m_model->refreshAutoloadEnabledSavedState();
+     setNeedsSave(false);
+ 
+@@ -239,6 +239,5 @@
+         m_model->setData(idx, true, ModulesModel::AutoloadEnabledRole);
+     }
+ }
+-
+-#include "kcmkded.moc"
+ #include "moc_kcmkded.cpp"
++#include "kcmkded.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/keyboard/kcm_keyboard.cpp plasma-desktop-6.8.4/kcms/keyboard/kcm_keyboard.cpp
+--- plasma-desktop-6.8.4/kcms/keyboard/kcm_keyboard.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/keyboard/kcm_keyboard.cpp	2026-12-27 16:02:14.366927759 +0000
+@@ -186,6 +186,4 @@
+     m_shortcutHelper->actionColletion()->resetLayoutShortcuts();
+     m_shortcutHelper->actionColletion()->setLayoutShortcuts(m_config->layouts());
+ }
+-
+-#include "kcm_keyboard.moc"
+ #include "moc_kcm_keyboard.cpp"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/keyboard/keyboard_config.cpp plasma-desktop-6.8.4/kcms/keyboard/keyboard_config.cpp
+--- plasma-desktop-6.8.4/kcms/keyboard/keyboard_config.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/keyboard/keyboard_config.cpp	2026-12-27 16:02:14.366927759 +0000
+@@ -166,6 +166,4 @@
+     m_layouts.clear();
+     m_settings->setDefaults();
+ }
+-
+-#include "keyboard_config.moc"
+ #include "moc_keyboard_config.cpp"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/keyboard/keyboardmodel.cpp plasma-desktop-6.8.4/kcms/keyboard/keyboardmodel.cpp
+--- plasma-desktop-6.8.4/kcms/keyboard/keyboardmodel.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/keyboard/keyboardmodel.cpp	2026-12-27 16:02:14.366927759 +0000
+@@ -52,6 +52,4 @@
+         {Roles::NameRole, QByteArrayLiteral("name")},
+     };
+ }
+-
+-#include "keyboardmodel.moc"
+ #include "moc_keyboardmodel.cpp"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/keyboard/layoutmodel.cpp plasma-desktop-6.8.4/kcms/keyboard/layoutmodel.cpp
+--- plasma-desktop-6.8.4/kcms/keyboard/layoutmodel.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/keyboard/layoutmodel.cpp	2026-12-27 16:02:14.366927759 +0000
+@@ -58,6 +58,4 @@
+         {Roles::VariantNameRole, QByteArrayLiteral("variantName")},
+     };
+ }
+-
+-#include "layoutmodel.moc"
+ #include "moc_layoutmodel.cpp"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/keyboard/shortcuthelper.cpp plasma-desktop-6.8.4/kcms/keyboard/shortcuthelper.cpp
+--- plasma-desktop-6.8.4/kcms/keyboard/shortcuthelper.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/keyboard/shortcuthelper.cpp	2026-12-27 16:02:14.370261095 +0000
+@@ -103,4 +103,3 @@
+ }
+ 
+ #include "moc_shortcuthelper.cpp"
+-#include "shortcuthelper.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/keyboard/tastenbrett/main.cpp plasma-desktop-6.8.4/kcms/keyboard/tastenbrett/main.cpp
+--- plasma-desktop-6.8.4/kcms/keyboard/tastenbrett/main.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/keyboard/tastenbrett/main.cpp	2026-12-27 16:02:14.370261095 +0000
+@@ -181,5 +181,3 @@
+ 
+     return app.exec();
+ }
+-
+-#include "main.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/keyboard/userlayoutmodel.cpp plasma-desktop-6.8.4/kcms/keyboard/userlayoutmodel.cpp
+--- plasma-desktop-6.8.4/kcms/keyboard/userlayoutmodel.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/keyboard/userlayoutmodel.cpp	2026-12-27 16:02:14.373594428 +0000
+@@ -155,4 +155,3 @@
+ }
+ 
+ #include "moc_userlayoutmodel.cpp"
+-#include "userlayoutmodel.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/keyboard/xkboptionsmodel.cpp plasma-desktop-6.8.4/kcms/keyboard/xkboptionsmodel.cpp
+--- plasma-desktop-6.8.4/kcms/keyboard/xkboptionsmodel.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/keyboard/xkboptionsmodel.cpp	2026-12-27 16:02:14.373594428 +0000
+@@ -199,7 +199,7 @@
+         return false;
+     }
+ 
+-    if (role != Roles::CheckedRole || !value.canConvert(QMetaType::Bool)) {
++    if (role != Roles::CheckedRole || !value.canConvert(QMetaType::fromType<bool>())) {
+         return false;
+     }
+ 
+@@ -235,4 +235,3 @@
+ }
+ 
+ #include "moc_xkboptionsmodel.cpp"
+-#include "xkboptionsmodel.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/keys/kcm_keys.cpp plasma-desktop-6.8.4/kcms/keys/kcm_keys.cpp
+--- plasma-desktop-6.8.4/kcms/keys/kcm_keys.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/keys/kcm_keys.cpp	2026-12-27 16:36:34.223613572 +0000
+@@ -140,7 +140,7 @@
+             group.group(component).writeEntry(QStringLiteral("Name"), KDesktopFile(component).desktopGroup().readEntry("Name"));
+         }
+     }
+-    file.sync();
++    file.syncNow();
+ }
+ 
+ void KCMKeys::loadScheme(const QUrl &url)
+@@ -282,7 +282,7 @@
+     cg.writeEntry("NoDisplay", true);
+     cg.writeEntry("StartupNotify", false);
+     cg.writeEntry("X-KDE-GlobalAccel-CommandShortcut", true);
+-    cg.sync();
++    cg.syncNow();
+ 
+     m_globalAccelModel->addApplication(newPath, exeName);
+ 
+@@ -306,7 +306,7 @@
+     KConfigGroup cg = desktopFile.desktopGroup();
+     cg.writeEntry("Name", name);
+     cg.writeEntry("Exec", finalExec);
+-    cg.sync();
++    cg.syncNow();
+ 
+     m_globalAccelModel->updateCommandName(componentName);
+ }
+@@ -426,6 +426,5 @@
+         }
+     });
+ }
+-
+-#include "kcm_keys.moc"
+ #include "moc_kcm_keys.cpp"
++#include "kcm_keys.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/ksmserver/kcmsmserver.cpp plasma-desktop-6.8.4/kcms/ksmserver/kcmsmserver.cpp
+--- plasma-desktop-6.8.4/kcms/ksmserver/kcmsmserver.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/ksmserver/kcmsmserver.cpp	2026-12-27 16:11:37.856932996 +0000
+@@ -165,7 +165,6 @@
+     KQuickManagedConfigModule::save();
+     Q_EMIT ksmserverSettingsChanged();
+ }
++#include "moc_kcmsmserver.cpp"
+ 
+ #include "kcmsmserver.moc"
+-
+-#include "moc_kcmsmserver.cpp"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/ksplash/kcm.cpp plasma-desktop-6.8.4/kcms/ksplash/kcm.cpp
+--- plasma-desktop-6.8.4/kcms/ksplash/kcm.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/ksplash/kcm.cpp	2026-12-27 16:11:37.850266330 +0000
+@@ -263,6 +263,6 @@
+         m_model->item(i)->setData(false, Roles::PendingDeletionRole);
+     }
+ }
++#include "moc_kcm.cpp"
+ 
+ #include "kcm.moc"
+-#include "moc_kcm.cpp"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/landingpage/landingpage.cpp plasma-desktop-6.8.4/kcms/landingpage/landingpage.cpp
+--- plasma-desktop-6.8.4/kcms/landingpage/landingpage.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/landingpage/landingpage.cpp	2026-12-27 16:11:37.853599662 +0000
+@@ -88,7 +88,9 @@
+         if (oldModel != sourceModel()) {
+             ignoredKCMs.clear();
+         }
++        beginFilterChange();
+         invalidateFilter();
++        endFilterChange();
+     };
+ 
+     m_resultModel = model;
+@@ -241,6 +243,6 @@
+     }
+     return nullptr;
+ }
++#include "moc_landingpage.cpp"
+ 
+ #include "landingpage.moc"
+-#include "moc_landingpage.cpp"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/libkwindevices/CMakeLists.txt plasma-desktop-6.8.4/kcms/libkwindevices/CMakeLists.txt
+--- plasma-desktop-6.8.4/kcms/libkwindevices/CMakeLists.txt	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/libkwindevices/CMakeLists.txt	2026-12-27 14:44:28.620217727 +0000
+@@ -14,9 +14,14 @@
+         libkwindevices
+ )
+ 
+-qt_add_dbus_interface(kwindevices_SRCS "${KWIN_INPUTDEVICE_INTERFACE}" InputDevice_interface)
++set(HAVE_KWIN_INPUTDEVICE_INTERFACE 0)
++if(WITH_WAYLAND AND KWIN_INPUTDEVICE_INTERFACE AND EXISTS "${KWIN_INPUTDEVICE_INTERFACE}")
++    set(HAVE_KWIN_INPUTDEVICE_INTERFACE 1)
++    qt_add_dbus_interface(kwindevices_SRCS "${KWIN_INPUTDEVICE_INTERFACE}" InputDevice_interface)
++endif()
+ 
+ add_library(kwindevices STATIC ${kwindevices_SRCS} devicesmodel.cpp devicesmodel.h inputdevice.cpp inputdevice.h)
++target_compile_definitions(kwindevices PUBLIC HAVE_KWIN_INPUTDEVICE_INTERFACE=$<IF:$<BOOL:${HAVE_KWIN_INPUTDEVICE_INTERFACE}>,1,0>)
+ set_property(TARGET kwindevices PROPERTY POSITION_INDEPENDENT_CODE ON)
+ target_link_libraries(kwindevices
+     Qt::Core
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/libkwindevices/devicesmodel.cpp plasma-desktop-6.8.4/kcms/libkwindevices/devicesmodel.cpp
+--- plasma-desktop-6.8.4/kcms/libkwindevices/devicesmodel.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/libkwindevices/devicesmodel.cpp	2026-12-27 14:55:53.570224094 +0000
+@@ -13,9 +13,12 @@
+ 
+ #include <utility>
+ 
++#include <QDBusConnection>
+ #include <QDBusMessage>
+ 
++#if defined(HAVE_KWIN_INPUTDEVICE_INTERFACE) && HAVE_KWIN_INPUTDEVICE_INTERFACE
+ #include "InputDevice_interface.h"
++#endif
+ #include "inputdevice.h"
+ #include "kwindevices-logging.h"
+ 
+@@ -38,10 +41,12 @@
+     , m_kind(kind)
+     , m_filters(filters)
+ {
++#if defined(HAVE_KWIN_INPUTDEVICE_INTERFACE) && HAVE_KWIN_INPUTDEVICE_INTERFACE
+     QDBusConnection::sessionBus()
+         .connect(g_kwinService, g_kwinInputDevicePath, g_kwinInputDeviceManagerInterface, u"deviceAdded"_s, this, SLOT(onDeviceAdded(QString)));
+     QDBusConnection::sessionBus()
+         .connect(g_kwinService, g_kwinInputDevicePath, g_kwinInputDeviceManagerInterface, u"deviceRemoved"_s, this, SLOT(onDeviceRemoved(QString)));
++#endif
+ 
+     QString listMethod;
+     switch (kind) {
+@@ -68,6 +73,7 @@
+     for (const QString &sysName : deviceSysNames) {
+         bool relevantDevice = true;
+         if (!m_filters.isEmpty()) {
++            #if defined(HAVE_KWIN_INPUTDEVICE_INTERFACE) && HAVE_KWIN_INPUTDEVICE_INTERFACE
+             org::kde::KWin::InputDevice deviceIface{g_kwinService, g_kwinInputDevicePath + '/'_L1 + sysName, QDBusConnection::sessionBus()};
+             for (const auto &[key, value] : std::as_const(m_filters).asKeyValueRange()) {
+                 if (deviceIface.property(qUtf8Printable(key)) != value) {
+@@ -75,6 +81,10 @@
+                     break;
+                 }
+             }
++#else
++            Q_UNUSED(sysName);
++            relevantDevice = false;
++#endif
+         }
+ 
+         if (relevantDevice) {
+@@ -107,11 +117,16 @@
+ 
+ void DevicesModel::onDeviceAdded(const QString &sysName)
+ {
++#if !(defined(HAVE_KWIN_INPUTDEVICE_INTERFACE) && HAVE_KWIN_INPUTDEVICE_INTERFACE)
++    Q_UNUSED(sysName);
++    return;
++#endif
+     const int index = m_deviceSysNames.indexOf(sysName);
+     if (index > -1) {
+         return;
+     }
+ 
++    #if defined(HAVE_KWIN_INPUTDEVICE_INTERFACE) && HAVE_KWIN_INPUTDEVICE_INTERFACE
+     org::kde::KWin::InputDevice deviceIface{g_kwinService, g_kwinInputDevicePath + '/'_L1 + sysName, QDBusConnection::sessionBus()};
+ 
+     switch (m_kind) {
+@@ -137,6 +152,10 @@
+             return;
+         }
+     }
++#else
++    Q_UNUSED(sysName);
++    return;
++#endif
+ 
+     beginInsertRows({}, m_devices.size(), m_devices.size());
+     addDevice(sysName);
+@@ -145,6 +164,10 @@
+ 
+ void DevicesModel::addDevice(const QString &sysName)
+ {
++#if !(defined(HAVE_KWIN_INPUTDEVICE_INTERFACE) && HAVE_KWIN_INPUTDEVICE_INTERFACE)
++    Q_UNUSED(sysName);
++    return;
++#endif
+     auto dev = std::make_unique<InputDevice>(sysName, this);
+     connect(dev.get(), &InputDevice::needsSaveChanged, this, &DevicesModel::needsSaveChanged);
+     qCDebug(LIBKWINDEVICES).nospace() << "Device connected:" << dev->name() << " (" << dev->sysName() << ")";
+@@ -169,6 +192,7 @@
+     Q_EMIT deviceRemoved(sysName);
+ }
+ 
++#if defined(HAVE_KWIN_INPUTDEVICE_INTERFACE) && HAVE_KWIN_INPUTDEVICE_INTERFACE
+ InputDevice *DevicesModel::deviceAt(int row) const
+ {
+     if (row == -1) {
+@@ -177,6 +201,7 @@
+ 
+     return m_devices.at(row).get();
+ }
++#endif
+ 
+ QHash<int, QByteArray> DevicesModel::roleNames() const
+ {
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/libkwindevices/devicesmodel.h plasma-desktop-6.8.4/kcms/libkwindevices/devicesmodel.h
+--- plasma-desktop-6.8.4/kcms/libkwindevices/devicesmodel.h	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/libkwindevices/devicesmodel.h	2026-12-27 14:52:22.000222128 +0000
+@@ -14,7 +14,7 @@
+ 
+ namespace KWinDevices
+ {
+-class InputDevice;
++    class InputDevice;
+ 
+ class DevicesModel : public QAbstractListModel
+ {
+@@ -40,7 +40,9 @@
+     QHash<int, QByteArray> roleNames() const override;
+     QVariant data(const QModelIndex &index, int role) const override;
+     int rowCount(const QModelIndex &parent) const override;
++#if defined(HAVE_KWIN_INPUTDEVICE_INTERFACE) && HAVE_KWIN_INPUTDEVICE_INTERFACE
+     Q_SCRIPTABLE InputDevice *deviceAt(int row) const;
++#endif
+ 
+     void load();
+     void save();
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/libkwindevices/inputdevice.cpp plasma-desktop-6.8.4/kcms/libkwindevices/inputdevice.cpp
+--- plasma-desktop-6.8.4/kcms/libkwindevices/inputdevice.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/libkwindevices/inputdevice.cpp	2026-12-27 14:54:07.040223103 +0000
+@@ -7,6 +7,7 @@
+ #include "inputdevice.h"
+ 
+ #include <QList>
++#include <QDBusConnection>
+ 
+ namespace KWinDevices
+ {
+@@ -14,6 +15,7 @@
+ InputDevice::InputDevice(const QString &dbusName, QObject *parent)
+     : QObject(parent)
+ {
++#if defined(HAVE_KWIN_INPUTDEVICE_INTERFACE) && HAVE_KWIN_INPUTDEVICE_INTERFACE
+     m_iface = std::make_unique<OrgKdeKWinInputDeviceInterface>(QStringLiteral("org.kde.KWin"),
+                                                                QStringLiteral("/org/kde/KWin/InputDevice/") + dbusName,
+                                                                QDBusConnection::sessionBus(),
+@@ -30,6 +32,9 @@
+     connect(this, &InputDevice::pressureRangeMaxChanged, this, &InputDevice::needsSaveChanged);
+     connect(this, &InputDevice::relativeChanged, this, &InputDevice::needsSaveChanged);
+     connect(m_iface.get(), &OrgKdeKWinInputDeviceInterface::currentModesChanged, this, &InputDevice::currentModesChanged);
++#else
++    Q_UNUSED(dbusName);
++#endif
+ }
+ 
+ void InputDevice::save()
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/libkwindevices/inputdevice.h plasma-desktop-6.8.4/kcms/libkwindevices/inputdevice.h
+--- plasma-desktop-6.8.4/kcms/libkwindevices/inputdevice.h	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/libkwindevices/inputdevice.h	2026-12-27 14:54:07.040223103 +0000
+@@ -7,10 +7,13 @@
+ 
+ #pragma once
+ 
++#if defined(HAVE_KWIN_INPUTDEVICE_INTERFACE) && HAVE_KWIN_INPUTDEVICE_INTERFACE
+ #include "InputDevice_interface.h"
++#endif
+ 
+ #include <QMatrix4x4>
+ #include <QObject>
++#include <QMetaProperty>
+ #include <QString>
+ 
+ #include <optional>
+@@ -270,6 +273,12 @@
+     friend class ::InputDeviceTest;
+ 
+ private:
++#if defined(HAVE_KWIN_INPUTDEVICE_INTERFACE) && HAVE_KWIN_INPUTDEVICE_INTERFACE
++#define KWIN_IFACE_MEM(member) KWIN_IFACE_MEM(member)
++#else
++#define KWIN_IFACE_MEM(member) nullptr
++#endif
++    #if defined(HAVE_KWIN_INPUTDEVICE_INTERFACE) && HAVE_KWIN_INPUTDEVICE_INTERFACE
+     template<typename T>
+     struct Prop {
+         typedef T (OrgKdeKWinInputDeviceInterface::*ValueFunction)() const;
+@@ -391,6 +400,23 @@
+         mutable std::optional<T> m_configValue;
+         mutable std::optional<T> m_value;
+     };
++#else
++    template<typename T>
++    struct Prop {
++        explicit Prop(InputDevice *, const char * = nullptr) {}
++        template<typename F1, typename F2, typename S>
++        Prop(InputDevice *, const char *, F1, F2, S) {}
++        T value() const { return T{}; }
++        T defaultValue() const { return T{}; }
++        bool isSupported() const { return false; }
++        bool isDefaults() const { return true; }
++        void set(const T &) {}
++        void resetFromDefaults() {}
++        bool changed() const { return false; }
++        void resetFromSaved() {}
++        void save() {}
++    };
++#endif
+ 
+     //
+     // general
+@@ -400,37 +426,37 @@
+ 
+     Prop<bool> m_leftHanded = Prop<bool>(this,
+                                          "leftHanded",
+-                                         &OrgKdeKWinInputDeviceInterface::leftHandedEnabledByDefault,
+-                                         &OrgKdeKWinInputDeviceInterface::supportsLeftHanded,
++                                         KWIN_IFACE_MEM(leftHandedEnabledByDefault),
++                                         KWIN_IFACE_MEM(supportsLeftHanded),
+                                          &InputDevice::leftHandedChanged);
+     Prop<int> m_orientation =
+-        Prop<int>(this, "orientationDBus", nullptr, &OrgKdeKWinInputDeviceInterface::supportsCalibrationMatrix, &InputDevice::orientationChanged);
+-    Prop<bool> m_enabled = Prop<bool>(this, "enabled", &OrgKdeKWinInputDeviceInterface::enabledByDefault, nullptr, &InputDevice::enabledChanged);
++        Prop<int>(this, "orientationDBus", nullptr, KWIN_IFACE_MEM(supportsCalibrationMatrix), &InputDevice::orientationChanged);
++    Prop<bool> m_enabled = Prop<bool>(this, "enabled", KWIN_IFACE_MEM(enabledByDefault), nullptr, &InputDevice::enabledChanged);
+ 
+     Prop<QString> m_outputName = Prop<QString>(this, "outputName", nullptr, nullptr, &InputDevice::outputNameChanged);
+     Prop<QRectF> m_outputArea = Prop<QRectF>(this,
+                                              "outputArea",
+-                                             &OrgKdeKWinInputDeviceInterface::defaultOutputArea,
+-                                             &OrgKdeKWinInputDeviceInterface::supportsOutputArea,
++                                             KWIN_IFACE_MEM(defaultOutputArea),
++                                             KWIN_IFACE_MEM(supportsOutputArea),
+                                              &InputDevice::outputAreaChanged);
+     Prop<QRectF> m_inputArea = Prop<QRectF>(this,
+                                             "inputArea",
+-                                            &OrgKdeKWinInputDeviceInterface::defaultInputArea,
+-                                            &OrgKdeKWinInputDeviceInterface::supportsInputArea,
++                                            KWIN_IFACE_MEM(defaultInputArea),
++                                            KWIN_IFACE_MEM(supportsInputArea),
+                                             &InputDevice::inputAreaChanged);
+     Prop<bool> m_relative = Prop<bool>(this, "tabletToolIsRelative", nullptr, nullptr, &InputDevice::relativeChanged);
+ 
+     Prop<bool> m_mapToWorkspace =
+-        Prop<bool>(this, "mapToWorkspace", &OrgKdeKWinInputDeviceInterface::defaultMapToWorkspace, nullptr, &InputDevice::mapToWorkspaceChanged);
++        Prop<bool>(this, "mapToWorkspace", KWIN_IFACE_MEM(defaultMapToWorkspace), nullptr, &InputDevice::mapToWorkspaceChanged);
+ 
+     Prop<QString> m_calibrationMatrix = Prop<QString>(this,
+                                                       "calibrationMatrix",
+-                                                      &OrgKdeKWinInputDeviceInterface::defaultCalibrationMatrix,
+-                                                      &OrgKdeKWinInputDeviceInterface::supportsCalibrationMatrix,
++                                                      KWIN_IFACE_MEM(defaultCalibrationMatrix),
++                                                      KWIN_IFACE_MEM(supportsCalibrationMatrix),
+                                                       &InputDevice::calibrationMatrixChanged);
+ 
+     Prop<QString> m_pressureCurve =
+-        Prop<QString>(this, "pressureCurve", &OrgKdeKWinInputDeviceInterface::defaultPressureCurve, nullptr, &InputDevice::pressureCurveChanged);
++        Prop<QString>(this, "pressureCurve", KWIN_IFACE_MEM(defaultPressureCurve), nullptr, &InputDevice::pressureCurveChanged);
+ 
+     Prop<quint32> m_tabletPadButtonCount = Prop<quint32>(this, "tabletPadButtonCount");
+     Prop<quint32> m_tabletPadDialCount = Prop<quint32>(this, "tabletPadDialCount");
+@@ -440,13 +466,13 @@
+ 
+     Prop<double> m_pressureRangeMin = Prop<double>(this,
+                                                    "pressureRangeMin",
+-                                                   &OrgKdeKWinInputDeviceInterface::defaultPressureRangeMin,
+-                                                   &OrgKdeKWinInputDeviceInterface::supportsPressureRange,
++                                                   KWIN_IFACE_MEM(defaultPressureRangeMin),
++                                                   KWIN_IFACE_MEM(supportsPressureRange),
+                                                    &InputDevice::pressureRangeMinChanged);
+     Prop<double> m_pressureRangeMax = Prop<double>(this,
+                                                    "pressureRangeMax",
+-                                                   &OrgKdeKWinInputDeviceInterface::defaultPressureRangeMax,
+-                                                   &OrgKdeKWinInputDeviceInterface::supportsPressureRange,
++                                                   KWIN_IFACE_MEM(defaultPressureRangeMax),
++                                                   KWIN_IFACE_MEM(supportsPressureRange),
+                                                    &InputDevice::pressureRangeMaxChanged);
+ 
+     Prop<QString> m_deviceGroup = Prop<QString>(this, "deviceGroupId");
+@@ -454,7 +480,9 @@
+     Prop<bool> m_tabletTool = Prop<bool>(this, "tabletTool");
+     Prop<bool> m_isVirtual = Prop<bool>(this, "isVirtual");
+ 
++#if defined(HAVE_KWIN_INPUTDEVICE_INTERFACE) && HAVE_KWIN_INPUTDEVICE_INTERFACE
+     std::unique_ptr<OrgKdeKWinInputDeviceInterface> m_iface;
++#endif
+ };
+ 
+ } // namespace KWinDevices
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/mouse/kcm.cpp plasma-desktop-6.8.4/kcms/mouse/kcm.cpp
+--- plasma-desktop-6.8.4/kcms/mouse/kcm.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/mouse/kcm.cpp	2026-12-27 16:36:34.226946905 +0000
+@@ -193,6 +193,5 @@
+         Q_EMIT hotplugMessageChanged();
+     }
+ }
+-
+-#include "kcm.moc"
+ #include "moc_kcm.cpp"
++#include "kcm.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/qtquicksettings/kcmqtquicksettings.cpp plasma-desktop-6.8.4/kcms/qtquicksettings/kcmqtquicksettings.cpp
+--- plasma-desktop-6.8.4/kcms/qtquicksettings/kcmqtquicksettings.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/qtquicksettings/kcmqtquicksettings.cpp	2026-12-27 16:17:47.156936431 +0000
+@@ -27,7 +27,5 @@
+ KCMQtQuickSettingsModule::~KCMQtQuickSettingsModule()
+ {
+ }
+-
+-#include "kcmqtquicksettings.moc"
+-
+ #include "moc_kcmqtquicksettings.cpp"
++#include "kcmqtquicksettings.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/recentFiles/ExcludedApplicationsModel.cpp plasma-desktop-6.8.4/kcms/recentFiles/ExcludedApplicationsModel.cpp
+--- plasma-desktop-6.8.4/kcms/recentFiles/ExcludedApplicationsModel.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/recentFiles/ExcludedApplicationsModel.cpp	2026-12-27 16:24:37.236940242 +0000
+@@ -84,7 +84,8 @@
+         return;
+     }
+ 
+-    auto query = database.exec(QStringLiteral("SELECT DISTINCT(initiatingAgent) FROM ResourceScoreCache ORDER BY initiatingAgent"));
++    QSqlQuery query(database);
++    query.exec(QStringLiteral("SELECT DISTINCT(initiatingAgent) FROM ResourceScoreCache ORDER BY initiatingAgent"));
+ 
+     if (d->applications.length() > 0) {
+         beginRemoveRows(QModelIndex(), 0, d->applications.length() - 1);
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/recentFiles/kcm_recentFiles.cpp plasma-desktop-6.8.4/kcms/recentFiles/kcm_recentFiles.cpp
+--- plasma-desktop-6.8.4/kcms/recentFiles/kcm_recentFiles.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/recentFiles/kcm_recentFiles.cpp	2026-12-27 16:17:47.156936431 +0000
+@@ -225,7 +225,5 @@
+         d->kcfg_keepHistoryFor->setSuffix(months.subs(value).toString());
+     }
+ }
+-
+-#include "kcm_recentFiles.moc"
+-
+ #include "moc_kcm_recentFiles.cpp"
++#include "kcm_recentFiles.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/runners/krunner/krunnersettings.cpp plasma-desktop-6.8.4/kcms/runners/krunner/krunnersettings.cpp
+--- plasma-desktop-6.8.4/kcms/runners/krunner/krunnersettings.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/runners/krunner/krunnersettings.cpp	2026-12-27 16:20:27.380271252 +0000
+@@ -62,7 +62,7 @@
+ void KRunnerSettings::deleteAllHistory()
+ {
+     m_historyConfigGroup.deleteGroup(KConfig::Notify);
+-    m_historyConfigGroup.sync();
++    m_historyConfigGroup.syncNow();
+     configureClearHistoryButton();
+ }
+ 
+@@ -73,7 +73,7 @@
+     }
+ 
+     m_historyConfigGroup.deleteEntry(key, KConfig::Notify);
+-    m_historyConfigGroup.sync();
++    m_historyConfigGroup.syncNow();
+     configureClearHistoryButton();
+ }
+ 
+@@ -86,6 +86,6 @@
+     message.setArguments({QVariant::fromValue(std::move(changes))});
+     QDBusConnection::sessionBus().send(message);
+ }
++#include "moc_krunnersettings.cpp"
+ 
+ #include "krunnersettings.moc"
+-#include "moc_krunnersettings.cpp"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/solid_actions/ActionEditor.cpp plasma-desktop-6.8.4/kcms/solid_actions/ActionEditor.cpp
+--- plasma-desktop-6.8.4/kcms/solid_actions/ActionEditor.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/solid_actions/ActionEditor.cpp	2026-12-27 15:55:46.660257490 +0000
+@@ -128,6 +128,7 @@
+     switch (ui.CbParameterType->currentIndex()) {
+     case Solid::Predicate::PropertyCheck:
+         atomEnable = true;
++        [[fallthrough]];
+     case Solid::Predicate::InterfaceCheck:
+         isEnable = true;
+         break;
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/solid_actions/DesktopFileGenerator.cpp plasma-desktop-6.8.4/kcms/solid_actions/DesktopFileGenerator.cpp
+--- plasma-desktop-6.8.4/kcms/solid_actions/DesktopFileGenerator.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/solid_actions/DesktopFileGenerator.cpp	2026-12-27 15:15:45.336901837 +0000
+@@ -59,10 +59,10 @@
+             if (!vConfig.hasKey("Name")) {
+                 vConfig.writeEntry("Name", availActions->propertyName(internalType, tValue));
+             }
+-            vConfig.sync();
++            vConfig.syncNow();
+         }
+-        tConfig.sync();
+-        typeFile.sync();
++        tConfig.syncNow();
++        typeFile.syncNow();
+     }
+ 
+     return 0;
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/solid_actions/SolidActions.cpp plasma-desktop-6.8.4/kcms/solid_actions/SolidActions.cpp
+--- plasma-desktop-6.8.4/kcms/solid_actions/SolidActions.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/solid_actions/SolidActions.cpp	2026-12-27 16:17:47.156936431 +0000
+@@ -210,7 +210,5 @@
+         mainUi.PbDeleteAction->setEnabled(false);
+     }
+ }
+-
+-#include "SolidActions.moc"
+-
+ #include "moc_SolidActions.cpp"
++#include "SolidActions.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/spellchecking/spellchecking.cpp plasma-desktop-6.8.4/kcms/spellchecking/spellchecking.cpp
+--- plasma-desktop-6.8.4/kcms/spellchecking/spellchecking.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/spellchecking/spellchecking.cpp	2026-12-27 16:17:47.156936431 +0000
+@@ -114,7 +114,5 @@
+ {
+     return m_data->settings();
+ }
+-
+-#include "spellchecking.moc"
+-
+ #include "moc_spellchecking.cpp"
++#include "spellchecking.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/spellchecking/spellcheckingdata.cpp plasma-desktop-6.8.4/kcms/spellchecking/spellcheckingdata.cpp
+--- plasma-desktop-6.8.4/kcms/spellchecking/spellcheckingdata.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/spellchecking/spellcheckingdata.cpp	2026-12-27 16:02:14.393594425 +0000
+@@ -50,7 +50,4 @@
+ 
+     return isDefaults;
+ }
+-
+-#include "spellcheckingdata.moc"
+-
+ #include "moc_spellcheckingdata.cpp"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/spellchecking/spellcheckingskeleton.cpp plasma-desktop-6.8.4/kcms/spellchecking/spellcheckingskeleton.cpp
+--- plasma-desktop-6.8.4/kcms/spellchecking/spellcheckingskeleton.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/spellchecking/spellcheckingskeleton.cpp	2026-12-27 16:02:14.393594425 +0000
+@@ -72,7 +72,4 @@
+ {
+     return m_store->clients();
+ }
+-
+-#include "spellcheckingskeleton.moc"
+-
+ #include "moc_spellcheckingskeleton.cpp"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/tablet/CMakeLists.txt plasma-desktop-6.8.4/kcms/tablet/CMakeLists.txt
+--- plasma-desktop-6.8.4/kcms/tablet/CMakeLists.txt	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/tablet/CMakeLists.txt	2026-12-27 14:58:01.320225281 +0000
+@@ -15,10 +15,12 @@
+         kcm_tablet
+ )
+ 
+-qt6_generate_wayland_protocol_client_sources(kcm_tablet
+-    PRIVATE_CODE
+-    FILES ${WaylandProtocols_DATADIR}/stable/tablet/tablet-v2.xml
+-)
++if(HAVE_QT_WAYLAND_CLIENT AND COMMAND qt6_generate_wayland_protocol_client_sources)
++    qt6_generate_wayland_protocol_client_sources(kcm_tablet
++        PRIVATE_CODE
++        FILES ${WaylandProtocols_DATADIR}/stable/tablet/tablet-v2.xml
++    )
++endif()
+ 
+ ecm_qt_install_logging_categories(
+     EXPORT kcm_tablet
+@@ -27,12 +29,17 @@
+ 
+ target_sources(kcm_tablet PRIVATE
+     kcmtablet.cpp
+-    tabletevents.cpp
+     calibrationtool.cpp
+     inputsequence.cpp
+     tabletsmodel.cpp
+     tabletmoduledata.cpp
+ )
++target_compile_definitions(kcm_tablet PRIVATE WITH_WAYLAND=$<IF:$<BOOL:${WITH_WAYLAND}>,1,0>)
++
++if(WITH_WAYLAND)
++    target_sources(kcm_tablet PRIVATE tabletevents.cpp)
++endif()
++
+ 
+ target_link_libraries(kcm_tablet PRIVATE
+     Qt::Quick
+@@ -44,8 +51,8 @@
+     KF6::KCMUtilsQuick
+ 
+     Qt::DBus
+-    Qt::WaylandClient
+-    Wayland::Client
++    $<$<BOOL:${HAVE_QT_WAYLAND_CLIENT}>:Qt::WaylandClient>
++    $<$<BOOL:${HAVE_QT_WAYLAND_CLIENT}>:Wayland::Client>
+     kwindevices
+     Canberra::Canberra
+     PkgConfig::LIBWACOM
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/tablet/calibrationtool.h plasma-desktop-6.8.4/kcms/tablet/calibrationtool.h
+--- plasma-desktop-6.8.4/kcms/tablet/calibrationtool.h	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/tablet/calibrationtool.h	2026-12-27 15:00:19.643559900 +0000
+@@ -10,6 +10,7 @@
+ #include <QString>
+ 
+ #include "inputdevice.h"
++#include <QTimer>
+ 
+ struct ca_context;
+ 
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/tablet/kcmtablet.cpp plasma-desktop-6.8.4/kcms/tablet/kcmtablet.cpp
+--- plasma-desktop-6.8.4/kcms/tablet/kcmtablet.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/tablet/kcmtablet.cpp	2026-12-27 15:39:39.640248502 +0000
+@@ -302,7 +302,9 @@
+     qmlRegisterType<OutputsModel>("org.kde.plasma.tablet.kcm", 1, 0, "OutputsModel");
+     qmlRegisterType<OrientationsModel>("org.kde.plasma.tablet.kcm", 1, 0, "OrientationsModel");
+     qmlRegisterType<StylusButtonsModel>("org.kde.plasma.tablet.kcm", 1, 1, "StylusButtonsModel");
++    #if defined(WITH_WAYLAND) && WITH_WAYLAND
+     qmlRegisterType<TabletEvents>("org.kde.plasma.tablet.kcm", 1, 1, "TabletEvents");
++    #endif
+     qmlRegisterUncreatableType<KWinDevices::InputDevice>("org.kde.plasma.tablet.kcm", 1, 0, "InputDevice", "Access from C++ only");
+     qmlRegisterType<CalibrationTool>("org.kde.plasma.tablet.kcm", 1, 1, "CalibrationTool");
+     // This looks weird, but the first type here is the value type. The second type is here is just for the enumerations.
+@@ -402,13 +404,13 @@
+             }
+         }
+     }
+-    generalGroup.sync();
++    generalGroup.syncNow();
+     m_unsavedMappings.clear();
+ 
+     const auto cfg = KSharedConfig::openConfig("kcminputrc");
+     KConfigGroup tabletGroup = cfg->group(QStringLiteral("Tablet"));
+     tabletGroup.writeEntry(QStringLiteral("SyncWithMouse"), m_syncWithMouse, KConfig::Notify);
+-    cfg->sync();
++    cfg->syncNow();
+ }
+ 
+ void Tablet::defaults()
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/tablet/tabletevents.cpp plasma-desktop-6.8.4/kcms/tablet/tabletevents.cpp
+--- plasma-desktop-6.8.4/kcms/tablet/tabletevents.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/tablet/tabletevents.cpp	2026-12-27 14:58:01.320225281 +0000
+@@ -5,11 +5,17 @@
+ */
+ 
+ #include "tabletevents.h"
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include "qwayland-tablet-v2.h"
++#endif
+ #include <QQuickWindow>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <QWaylandClientExtensionTemplate>
++#endif
+ #include <qguiapplication.h>
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ #include <qtwaylandclientversion.h>
++#endif
+ 
+ class TabletPadDial : public QObject, public QtWayland::zwp_tablet_pad_dial_v2
+ {
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/tablet/tabletevents.h plasma-desktop-6.8.4/kcms/tablet/tabletevents.h
+--- plasma-desktop-6.8.4/kcms/tablet/tabletevents.h	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/tablet/tabletevents.h	2026-12-27 15:12:26.190233319 +0000
+@@ -8,6 +8,7 @@
+ 
+ #include <QQuickItem>
+ 
++#if defined(WITH_WAYLAND) && WITH_WAYLAND
+ class TabletEvents : public QQuickItem
+ {
+     Q_OBJECT
+@@ -22,3 +23,5 @@
+     void toolUp(uint32_t hardware_serial_hi, uint32_t hardware_serial_lo, double x, double y);
+     void dialDelta(int value120);
+ };
++#endif
++
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/tablet/tabletsmodel.cpp plasma-desktop-6.8.4/kcms/tablet/tabletsmodel.cpp
+--- plasma-desktop-6.8.4/kcms/tablet/tabletsmodel.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/tablet/tabletsmodel.cpp	2026-12-27 15:10:47.636899071 +0000
+@@ -7,6 +7,9 @@
+ 
+ #include "tabletsmodel.h"
+ 
++#include <QDBusConnection>
++#include <QDBusVariant>
++
+ #include <utility>
+ 
+ #include "inputdevice.h"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/tablet/tabletsmodel.h plasma-desktop-6.8.4/kcms/tablet/tabletsmodel.h
+--- plasma-desktop-6.8.4/kcms/tablet/tabletsmodel.h	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/tablet/tabletsmodel.h	2026-12-27 15:08:04.923564225 +0000
+@@ -18,6 +18,8 @@
+ #include <libwacom/libwacom.h>
+ }
+ 
++#include <QDBusMessage>
++
+ struct TabletDevice {
+     QString deviceGroup;
+     KWinDevices::InputDevice *padDevice = nullptr;
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/touchpad/CMakeLists.txt plasma-desktop-6.8.4/kcms/touchpad/CMakeLists.txt
+--- plasma-desktop-6.8.4/kcms/touchpad/CMakeLists.txt	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/touchpad/CMakeLists.txt	2026-12-27 18:55:48.443691221 +0000
+@@ -28,6 +28,7 @@
+     Qt::DBus
+     KF6::CoreAddons
+     KF6::I18n
++    /usr/lib64/libKF6I18nQml.so
+     KF6::KCMUtilsQuick
+     KF6::WindowSystem
+     kwindevices
+@@ -35,6 +36,8 @@
+ 
+ install(FILES org.kde.touchpadshortcuts.desktop DESTINATION ${KDE_INSTALL_DATADIR}/kglobalaccel)
+ 
++target_include_directories(kcm_touchpad PRIVATE /usr/include/KF6/KI18nQml)
++
+ ecm_qt_install_logging_categories(
+     EXPORT kcm_touchpad
+     DESTINATION "${KDE_INSTALL_LOGGINGCATEGORIESDIR}"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/kcms/touchpad/kcm.cpp plasma-desktop-6.8.4/kcms/touchpad/kcm.cpp
+--- plasma-desktop-6.8.4/kcms/touchpad/kcm.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/kcms/touchpad/kcm.cpp	2026-12-27 16:36:34.230280236 +0000
+@@ -11,7 +11,7 @@
+ #include "logging.h"
+ #include "touchpadmoduledata.h"
+ 
+-#include <KLocalizedContext>
++#include <KLocalizedQmlContext>
+ #include <KLocalizedString>
+ #include <KPluginFactory>
+ 
+@@ -187,6 +187,5 @@
+         Q_EMIT hotplugMessageChanged();
+     }
+ }
+-
+-#include "kcm.moc"
+ #include "moc_kcm.cpp"
++#include "kcm.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/knetattach/knetattach.cpp plasma-desktop-6.8.4/knetattach/knetattach.cpp
+--- plasma-desktop-6.8.4/knetattach/knetattach.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/knetattach/knetattach.cpp	2026-12-27 15:17:27.896902791 +0000
+@@ -181,7 +181,7 @@
+             KConfig config(QStringLiteral("kio_ftprc"));
+             KConfigGroup cg(&config, _host->text().trimmed());
+             cg.writeEntry("Charset", KCharsets::charsets()->encodingForName(_encoding->currentText()));
+-            config.sync();
++            config.syncNow();
+         } else if (_type == QLatin1String("SMB")) {
+             url.setScheme(QStringLiteral("smb"));
+         } else { // recent
+@@ -224,7 +224,7 @@
+             desktopFile.writeEntry("Type", "Link");
+             desktopFile.writeEntry("URL", url.toDisplayString());
+             desktopFile.writeEntry("Charset", QUrlQuery(url).queryItemValue(QStringLiteral("charset")));
+-            desktopFile.sync();
++            desktopFile.syncNow();
+             org::kde::KDirNotify::emitFilesAdded(QUrl(QStringLiteral("remote:/")));
+         }
+ 
+@@ -253,7 +253,7 @@
+                 recent.writeEntry("Port", _port->value());
+             }
+             recent.writeEntry("Type", _type);
+-            recent.sync();
++            recent.syncNow();
+         }
+     }
+     return true;
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/runners/keys/keysrunner.cpp plasma-desktop-6.8.4/runners/keys/keysrunner.cpp
+--- plasma-desktop-6.8.4/runners/keys/keysrunner.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/runners/keys/keysrunner.cpp	2026-12-27 16:36:34.196946904 +0000
+@@ -175,6 +175,5 @@
+ }
+ 
+ K_PLUGIN_CLASS_WITH_JSON(KeysRunner, "plasma-runner-keys.json")
+-
+-#include "keysrunner.moc"
+ #include "moc_keysrunner.cpp"
++#include "keysrunner.moc"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/runners/kwin/kwin-runner.cpp plasma-desktop-6.8.4/runners/kwin/kwin-runner.cpp
+--- plasma-desktop-6.8.4/runners/kwin/kwin-runner.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/runners/kwin/kwin-runner.cpp	2026-12-27 16:09:15.466931673 +0000
+@@ -72,7 +72,6 @@
+         }
+     }
+ }
++#include "moc_kwin-runner.cpp"
+ 
+ #include "kwin-runner.moc"
+-
+-#include "moc_kwin-runner.cpp"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/runners/plasma-desktop/plasma-desktop-runner.cpp plasma-desktop-6.8.4/runners/plasma-desktop/plasma-desktop-runner.cpp
+--- plasma-desktop-6.8.4/runners/plasma-desktop/plasma-desktop-runner.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/runners/plasma-desktop/plasma-desktop-runner.cpp	2026-12-27 16:09:15.463598340 +0000
+@@ -61,7 +61,6 @@
+     auto job = new KIO::CommandLauncherJob(QStringLiteral("plasma-interactiveconsole"), args);
+     job->start();
+ }
++#include "moc_plasma-desktop-runner.cpp"
+ 
+ #include "plasma-desktop-runner.moc"
+-
+-#include "moc_plasma-desktop-runner.cpp"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/solid-device-automounter/kcm/DeviceAutomounterKCM.cpp plasma-desktop-6.8.4/solid-device-automounter/kcm/DeviceAutomounterKCM.cpp
+--- plasma-desktop-6.8.4/solid-device-automounter/kcm/DeviceAutomounterKCM.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/solid-device-automounter/kcm/DeviceAutomounterKCM.cpp	2026-12-27 16:10:39.583599123 +0000
+@@ -189,7 +189,6 @@
+     deviceView->setExpanded(m_devices->index(DeviceModel::RowAttached, 0), LayoutSettings::attachedExpanded());
+     deviceView->setExpanded(m_devices->index(DeviceModel::RowDetached, 0), LayoutSettings::detachedExpanded());
+ }
++#include "moc_DeviceAutomounterKCM.cpp"
+ 
+ #include "DeviceAutomounterKCM.moc"
+-
+-#include "moc_DeviceAutomounterKCM.cpp"
+diff '--color=auto' -uPNr -x .clang-format -x build plasma-desktop-6.8.4/solid-device-automounter/kded/DeviceAutomounter.cpp plasma-desktop-6.8.4/solid-device-automounter/kded/DeviceAutomounter.cpp
+--- plasma-desktop-6.8.4/solid-device-automounter/kded/DeviceAutomounter.cpp	2026-12-01 07:44:30.000000000 +0000
++++ plasma-desktop-6.8.4/solid-device-automounter/kded/DeviceAutomounter.cpp	2026-12-27 16:10:39.586932457 +0000
+@@ -106,7 +106,6 @@
+         }
+     }
+ }
++#include "moc_DeviceAutomounter.cpp"
+ 
+ #include "DeviceAutomounter.moc"
+-
+-#include "moc_DeviceAutomounter.cpp"
